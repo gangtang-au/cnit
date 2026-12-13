@@ -577,8 +577,7 @@ class CarbonNitrogenCycleModelConfig:
        * - ``time0``
          - 1850
          - yr
-         - Time at which initial pool sizes apply; the time axis must start at or after this
-           value.
+         - Time at which initial pool sizes apply.
        * - ``switch_N``
          - 1
          - dimensionless
@@ -1150,12 +1149,12 @@ class CarbonNitrogenCycleModelConfig:
     time0: pint.Quantity = field(default=Q(1850, "yr"), validator=check_units("yr"))
     """Initialization time [yr].
 
-    Time point at which the initial pool sizes apply. The simulation time_axis must
-    start at or after this time. The default is the pre-industrial baseline year
-    (1850).
+    Time point at which the initial pool sizes apply. The default is 1850.
     """
 
-    switch_N: pint.Quantity = field(default=Q(1, "1"), validator=check_units("1"))
+    switch_N: pint.Quantity = field(
+        default=Q(1, "1"), validator=[check_units("1"), check_binary_switches()]
+    )
     """Switch to enable/disable nitrogen cycle [dimensionless].
 
     Controls whether nitrogen limitation effects are applied to carbon cycle:
@@ -1270,8 +1269,8 @@ class CarbonNitrogenCycleModelConfig:
         for name in pool_names:
             unit = "GtC" if name.startswith("C") else "GtN"
             value = float(getattr(self, name).to(unit).m)
-            if value < 0:
-                raise ValueError(f"{name} must be finite and non-negative.")
+            if value <= 0:
+                raise ValueError(f"{name} must be finite and positive.")
 
     @classmethod
     def from_dict(cls, params: dict) -> "CarbonNitrogenCycleModelConfig":
@@ -1403,15 +1402,4 @@ class CarbonNitrogenCycleModelConfig:
                         f"{model_name!r}: {raw_value!r} {unit}"
                     ) from exc
 
-        # Resolve table values against config defaults before deriving pool switches.
-        config = cls.from_dict(values)
-        carbon_active = config.CplsP0.m != 0
-        config.switch_Cpls = [1, 1, 1] if carbon_active else [0, 0, 0]
-
-        # Freeze nitrogen pools when nitrogen is disabled or NplsP0 is absent/zero.
-        nitrogen_active = (
-            "NplsP0" in values and config.switch_N.m != 0 and config.NplsP0.m != 0
-        )
-        config.switch_Npls = [1, 1, 1, 1] if nitrogen_active else [0, 0, 0, 0]
-
-        return config
+        return cls.from_dict(values)

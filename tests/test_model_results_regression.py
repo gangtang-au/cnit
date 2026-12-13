@@ -115,7 +115,7 @@ def _print_max_differences(current, baseline, config_names, duration_label):
             prefix = f"{config_name}::{experiment}::"
             for name in KEY_OUTPUTS:
                 key = f"{prefix}{name}"
-                if key not in current.files:
+                if key not in current.files or key not in baseline.files:
                     continue
 
                 current_values = np.asarray(current[key], dtype=float)
@@ -125,6 +125,8 @@ def _print_max_differences(current, baseline, config_names, duration_label):
                     f"baseline={baseline_values.shape}"
                 )
 
+                if np.isnan(current_values).all():
+                    continue
                 absolute_difference = np.abs(current_values - baseline_values)
                 max_abs = float(np.nanmax(absolute_difference))
                 metric = differences[name]
@@ -171,9 +173,7 @@ def test_all_configs_report_differences_from_baseline(tmp_path):
         )
 
     try:
-        baseline_source = _extract_baseline_source(
-            tmp_path / "baseline", baseline_ref
-        )
+        baseline_source = _extract_baseline_source(tmp_path / "baseline", baseline_ref)
     except subprocess.CalledProcessError as exc:
         pytest.fail(
             "Could not extract the baseline source. Ensure the baseline ref "
@@ -190,6 +190,7 @@ def test_all_configs_report_differences_from_baseline(tmp_path):
             )
         )
         for model_name in _cmip6_model_names()
+        if model_name != "UKESM1-0-LL"  # Legacy calibration has zero litter nitrogen.
     }
     config_path = tmp_path / "configs.json"
     config_path.write_text(
@@ -210,6 +211,17 @@ def test_all_configs_report_differences_from_baseline(tmp_path):
     with np.load(current_output) as current, np.load(baseline_output) as baseline:
         current_keys = set(current.files)
         baseline_keys = set(baseline.files)
+        # Older baselines include nitrogen placeholders for carbon-only models.
+        for model, config in calibrated_configs.items():
+            if config["switch_N"]["magnitude"] == 0:
+                baseline_keys = {
+                    key
+                    for key in baseline_keys
+                    if not (
+                        key.startswith(f"{model}::")
+                        and key.split("::")[-1].startswith(("Npls", "Nflx"))
+                    )
+                }
         assert current_keys == baseline_keys, (
             f"Output keys differ: current-only={sorted(current_keys - baseline_keys)}, "
             f"baseline-only={sorted(baseline_keys - current_keys)}"
@@ -228,3 +240,8 @@ def test_all_configs_report_differences_from_baseline(tmp_path):
             f"Current version vs baseline {baseline_ref} ({baseline_description}) "
             "(same configurations and inputs)",
         )
+
+
+def test_legacy_ukesm_zero_litter_is_rejected():
+    with pytest.raises(ValueError, match="CplsL0"):
+        CarbonNitrogenCycleModelConfig.from_parameter_csv(PARAMETER_FILE, "UKESM1-0-LL")

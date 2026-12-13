@@ -84,6 +84,24 @@ print(f"Final plant nitrogen: {res['NplsP'].data[-1]} {res['NplsP'].units}")
 print(f"Final NPP: {res['CflxNPP'].data[-1]} {res['CflxNPP'].units}")
 ```
 
+The carbon and nitrogen solvers require the first time in `time_axis` to equal
+`time0` (default 1850). To analyse a later period, simulate from `time0` and
+select the desired years from the results.
+
+All seven initial carbon and nitrogen stocks must be finite and strictly
+positive, including frozen and disabled pools. Blank CSV cells retain the
+model defaults. The bundled UKESM1-0-LL calibration has zero litter stocks
+(`CplsL0` and `NplsL0`) and requires revised values before it can run.
+
+With `switch_N = 0`, the output dataset omits nitrogen stocks, fluxes and
+diagnostics. Prescribed inputs remain available in the experiment configuration.
+When `run_experiments()` combines carbon-only and coupled experiments, xarray
+fills missing nitrogen variables with `NaN` for the carbon-only experiments.
+
+With `switch_N = 1`, each zero in
+`switch_Npls` freezes the corresponding pool at its initial value, including
+mineral nitrogen (`NplsM0`).
+
 ## Documentation
 
 The [CNit documentation](https://cnit.readthedocs.io/en/latest/) covers the model

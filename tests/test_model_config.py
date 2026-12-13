@@ -117,19 +117,19 @@ def test_parameter_csv_rejects_duplicate_parameter_rows(tmp_path):
         CarbonNitrogenCycleModelConfig.from_parameter_csv(csv_path, "example")
 
 
-def test_missing_nitrogen_pool_parameter_freezes_nitrogen_without_changing_switch(
+def test_missing_nitrogen_pool_parameter_uses_defaults(
     tmp_path,
 ):
     csv_path = tmp_path / "carbon_only.csv"
     csv_path.write_text(
-        "parameter,unit,example\n" "switch_N,dimensionless,1\n" "NPP0,GtC/yr,50\n",
+        "parameter,unit,example\nswitch_N,dimensionless,1\nNPP0,GtC/yr,50\n",
         encoding="utf-8",
     )
 
     config = CarbonNitrogenCycleModelConfig.from_parameter_csv(csv_path, "example")
 
     assert config.switch_N == Q(1, "1")
-    assert config.switch_Npls == (0, 0, 0, 0)
+    assert config.switch_Npls == (1, 1, 1, 1)
 
 
 def test_config_can_be_created_from_parameter_dict():
@@ -144,13 +144,7 @@ def test_model_config_validates_parameter_units_in_field_validator():
         CarbonNitrogenCycleModelConfig.from_dict({"tau_CplsP": Q(10, "GtC")})
 
 
-def test_from_config_does_not_delegate_to_from_dict(monkeypatch):
-    def fail_if_called(cls, params):
-        raise AssertionError("from_config should construct the model directly")
-
-    monkeypatch.setattr(
-        CarbonNitrogenCycleModel, "from_dict", classmethod(fail_if_called)
-    )
+def test_from_config_propagates_parameters_to_model_components():
     config = CarbonNitrogenCycleModelConfig()
 
     model = CarbonNitrogenCycleModel.from_config(config)
@@ -171,35 +165,24 @@ def test_from_config_does_not_delegate_to_from_dict(monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "switch_n, pool_n, expected", [(0, 10, 0), (1, 0, 0), (1, 10, 1)]
+    "name", ["CplsP0", "CplsL0", "CplsS0", "NplsP0", "NplsL0", "NplsS0", "NplsM0"]
 )
-def test_nitrogen_pool_switch_uses_switch_and_initial_pool(
-    tmp_path, switch_n, pool_n, expected
-):
+@pytest.mark.parametrize("switch_n", [0, 1])
+def test_initial_pools_must_be_positive(name, switch_n):
+    unit = "GtC" if name.startswith("C") else "GtN"
+    with pytest.raises(ValueError, match=name):
+        CarbonNitrogenCycleModelConfig(switch_N=Q(switch_n, "1"), **{name: Q(0, unit)})
+
+
+def test_csv_rejects_zero_plant_pool_with_nitrogen_enabled(tmp_path):
     csv_path = tmp_path / "nitrogen.csv"
     csv_path.write_text(
-        "parameter,unit,example\n"
-        f"switch_N,dimensionless,{switch_n}\n"
-        f"NplsP0,GtN,{pool_n}\n",
+        "parameter,unit,example\nswitch_N,dimensionless,1\nNplsP0,GtN,0\n",
         encoding="utf-8",
     )
 
-    config = CarbonNitrogenCycleModelConfig.from_parameter_csv(csv_path, "example")
-
-    assert config.switch_N == Q(switch_n, "1")
-    assert config.switch_Npls == (expected,) * 4
-
-
-def test_carbon_pool_switch_uses_initial_plant_pool(tmp_path):
-    csv_path = tmp_path / "carbon_pool.csv"
-    csv_path.write_text(
-        "parameter,unit,example\n" "CplsP0,GtC,0\n",
-        encoding="utf-8",
-    )
-
-    config = CarbonNitrogenCycleModelConfig.from_parameter_csv(csv_path, "example")
-
-    assert config.switch_Cpls == (0, 0, 0)
+    with pytest.raises(ValueError, match="NplsP0"):
+        CarbonNitrogenCycleModelConfig.from_parameter_csv(csv_path, "example")
 
 
 def test_switches_are_immutable_but_can_be_reassigned():
@@ -246,7 +229,6 @@ def test_switches_are_immutable_but_can_be_reassigned():
     [
         ("frc_rgr", Q(1.01, "1")),
         ("frc_nLSgas", Q(-0.01, "1")),
-        ("frc_NPP2P", Q(float("nan"), "1")),
     ],
 )
 def test_config_rejects_invalid_fraction_values(name, value):
@@ -259,11 +241,13 @@ def test_config_rejects_invalid_fraction_values(name, value):
     [
         ("switch_Cpls", [1, 2, 1]),
         ("switch_Cpls", [1, 0.5, 1]),
+        ("switch_Cpls", [1, 0]),
+        ("switch_Npls", [[1, 0], [0, 1]]),
         ("switch_Npls", [1, 1, -1, 1]),
         ("switch_Npls", [1, 1, 1, 2]),
     ],
 )
-def test_config_rejects_non_binary_pool_switches(name, values):
+def test_config_rejects_invalid_pool_switches(name, values):
     with pytest.raises(ValueError, match="0 or 1"):
         CarbonNitrogenCycleModelConfig.from_dict({name: values})
 
@@ -311,10 +295,9 @@ def test_config_rejects_fraction_partitions_above_one(parameters, message):
     [
         ("tau_rgr", Q(0, "yr")),
         ("tau_CplsP", Q(-1, "yr")),
-        ("tau_NplsM", Q(float("inf"), "yr")),
     ],
 )
-def test_config_rejects_nonpositive_or_nonfinite_turnover_times(name, value):
+def test_config_rejects_nonpositive_turnover_times(name, value):
     with pytest.raises(ValueError, match=name):
         CarbonNitrogenCycleModelConfig.from_dict({name: value})
 

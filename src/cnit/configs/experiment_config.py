@@ -10,6 +10,7 @@ from attrs import define, field
 import numpy as np
 import pint
 
+from ..utils.switches import check_binary_switches
 from ..utils.units import check_units
 
 
@@ -93,7 +94,9 @@ class CarbonNitrogenCycleExperimentConfig:
     name: str
     """Label used to identify this scenario in the combined results dataset."""
 
-    switch_N: pint.Quantity = field(validator=check_units("1"))
+    switch_N: pint.Quantity = field(
+        validator=[check_units("1"), check_binary_switches()]
+    )
     """Dimensionless switch for nitrogen limitation and the nitrogen cycle: one
     enables coupling and zero disables it [dimensionless]."""
 

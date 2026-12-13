@@ -72,7 +72,12 @@ import xarray as xr
 import pint
 
 from ..utils.units import check_units, Q
-from ..utils.maths import SolveError, _make_packed_numeric_interp
+from ..utils.maths import (
+    SOLVER_ATOL,
+    SOLVER_RTOL,
+    SolveError,
+    _make_packed_numeric_interp,
+)
 from ..utils.data_utils import make_dataset_from_var_dict
 from ..utils.switches import check_binary_switches
 
@@ -709,7 +714,7 @@ class CarbonCycleModelResult:
     """
 
     time_axis: pint.Quantity
-    """Time points for simulation [yr].
+    """Time points for simulation [yr]. The first time must equal time0.
 
     Array of evenly spaced time points at which the model state is evaluated.
     Annual timesteps are used in the default examples; subannual time axes are also
@@ -885,7 +890,9 @@ class CarbonCycleModelResult:
         )
 
         extra_var = {"CplsPLS": state["CplsP"] + state["CplsL"] + state["CplsS"]}
-        extra_var["CflxNetPLS"] = Q(np.gradient(extra_var["CplsPLS"].m), "GtC/yr")
+        extra_var["CflxNetPLS"] = Q(
+            np.gradient(extra_var["CplsPLS"].m, time.to("yr").m), "GtC/yr"
+        )
 
         return make_dataset_from_var_dict({**state, **flux, **extra_var}, time)
 
@@ -959,9 +966,7 @@ class CarbonCycleModel:
     )
     """Initialization time [yr].
 
-    Time point at which the initial pool sizes apply. The simulation time_axis must
-    start at or after this time. The default is the pre-industrial baseline year
-    (1850).
+    Time point at which the initial pool sizes apply. The default is 1850.
     """
 
     switch_Cpls: tuple[int, ...] = field(
@@ -1008,7 +1013,7 @@ class CarbonCycleModel:
         Parameters
         ----------
         time_axis
-            Time points for simulation [yr]. Must start at or after time0.
+            Time points for simulation [yr]. The first time must equal time0.
             These are the time points at which solution is explicitly evaluated.
         CflxNPP_s, CflxLPR_s, CflxLUgrs_s
             Carbon flux series [GtC/yr], aligned with ``time_axis``.
@@ -1027,9 +1032,6 @@ class CarbonCycleModel:
 
         Raises
         ------
-        ValueError
-            If time_axis starts before time0. The simulation cannot run backwards
-            from the initialization time.
         SolveError
             If the numerical ODE solver fails to converge. This can occur due to
             numerical instability, runaway feedbacks, or inappropriate tolerance settings.
@@ -1073,6 +1075,12 @@ class CarbonCycleModel:
         """
 
         t_eval = time_axis.to("yr").m
+        time0 = self.time0.to("yr").m
+        if t_eval[0] != time0:
+            raise ValueError(f"time_axis must start at time0: {t_eval[0]} != {time0}")
+
+        t_span = (t_eval[0], t_eval[-1])
+
         # Pack the fluxes and environmental effect factors into a unified interpolator
         flux_and_effect_t = _make_packed_numeric_interp(
             [
@@ -1195,14 +1203,6 @@ class CarbonCycleModel:
                 dydt[:] = 0
             return dydt
 
-        if time_axis[0] < self.time0:
-            raise ValueError(
-                f"time_axis starts before time0: {time_axis[0]} < {self.time0}"
-            )
-
-        # Prepare solver arguments
-        t_span = (self.time0.to("yr").m, t_eval[-1])
-
         # Solve the system
         raw = scipy.integrate.solve_ivp(
             func_to_solve,
@@ -1213,10 +1213,8 @@ class CarbonCycleModel:
                 self.CplsL0.to("GtC").m,
                 self.CplsS0.to("GtC").m,
             ),
-            atol=1e-6,
-            rtol=1e-3,
-            # max_step=2,
-            # method='LSODA',
+            atol=SOLVER_ATOL,
+            rtol=SOLVER_RTOL,
         )
 
         if not raw.success:

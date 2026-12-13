@@ -469,8 +469,7 @@ class CarbonNitrogenCycleModel:
         Parameters
         ----------
         time_axis
-            Evenly spaced time points for simulation [yr]. Must start at or after
-            initialization time (time0) specified in model components. All input
+            Evenly spaced time points for simulation [yr]. All input
             series must have one value per time point.
         dT_s
             Time series of temperature anomaly relative to preindustrial [K].
@@ -512,7 +511,7 @@ class CarbonNitrogenCycleModel:
             - Derived fluxes: CflxRH, CflxNetPLS
             - Land use: CflxLUgrs, CflxLUrgr, cumulative land use changes
 
-            **Nitrogen Cycle Variables** (if switch_N=1):
+            **Nitrogen Cycle Variables** (omitted when switch_N=0):
 
             - Pool sizes: NplsP, NplsL, NplsS, NplsM, NplsPLS, NplsPLSM
             - Primary fluxes: NflxPU, NflxBNF, NflxAD, NflxFT
@@ -591,10 +590,12 @@ class CarbonNitrogenCycleModel:
         NflxPU_s = CflxNPPLPR_NflxPUBNF_s["NflxPU"]
         NflxBNF_s = CflxNPPLPR_NflxPUBNF_s["NflxBNF"]
 
+        nitrogen_enabled = self.switch_N != 0
         res_dict_extra = {
             k: v
             for k, v in (CflxLU_s | CflxNPPLPR_NflxPUBNF_s).items()
             if k not in ["CflxLUgrs", "CflxNPP", "CflxLPR", "NflxPU", "NflxBNF"]
+            and (nitrogen_enabled or not k.startswith("Nflx"))
         }
         res_extra = make_dataset_from_var_dict(res_dict_extra, time_axis)
 
@@ -634,7 +635,10 @@ class CarbonNitrogenCycleModel:
             }
             res_c = make_dataset_from_var_dict(res_dict_c, time_axis)
 
-        if sum(self.mdl_n_cycle.switch_Npls) != 0 and self.switch_N != 0:
+        if not nitrogen_enabled:
+            return xr.merge([res_extra, res_c])
+
+        if sum(self.mdl_n_cycle.switch_Npls) != 0:
             NflxLU_s = self.calc_lu.calculate_NflxLU_series(
                 NemsLUnet_s=NemsLUnet_s,
                 NemsLUgrs_s=NemsLUgrs_s,
@@ -794,7 +798,7 @@ class CarbonNitrogenCycleModel:
 
         **Switch Behavior:**
 
-        When nitrogen cycle is disabled (switch_N = 0 or NplsP0 = 0):
+        When nitrogen cycle is disabled (switch_N = 0):
         - NPP = NPPpot (no nitrogen limitation)
         - All nitrogen fluxes set to NaN
         - Model runs in carbon-only mode
@@ -832,7 +836,7 @@ class CarbonNitrogenCycleModel:
         CflxLPRpot = CflxNPPLPRpot["CflxLPR"]
 
         # check if there is a nitrogen cycle and it is on
-        if self.mdl_n_cycle.NplsP0 != 0 and self.switch_N != 0:
+        if self.switch_N != 0:
             NflxPU_req_avail_def = self.calc_pu_bnf.calculate_NflxPU_req_avail_def(
                 CflxNPP=CflxNPPpot,
                 CflxNPP0=self.calc_npp_lpr.NPP0,
@@ -1150,7 +1154,7 @@ class CarbonNitrogenCycleModel:
         )
 
         # check if there is a nitrogen cycle, and it is on
-        if self.mdl_n_cycle.NplsP0 != 0 and self.switch_N != 0:
+        if self.switch_N != 0:
             eff_dT_nLP, eff_dT_nLD, eff_dT_nSR, eff_dT_nLSgas = (
                 self.calc_eff_dT.calculate_eff_dT_nLPLDSRLS(dT=dT)
             )

@@ -7,6 +7,9 @@ from typing import Any, List, Union
 import numpy as np
 import pint
 
+SOLVER_ATOL = 1e-6
+SOLVER_RTOL = 1e-3
+
 
 class PackedLinearInterpolator:
     """Fast vectorized linear interpolator for multiple synchronized time series.
@@ -17,12 +20,12 @@ class PackedLinearInterpolator:
 
     def __init__(self, time_values: np.ndarray, data: np.ndarray):
         self.t_eval = np.asarray(time_values, dtype=float)
-        self.t0 = self.t_eval[0]
         self.n_times = len(self.t_eval)
         if self.n_times < 2:
             raise ValueError(
                 "PackedLinearInterpolator requires at least two time points."
             )
+        self.t0 = self.t_eval[0]
         self.dt = (self.t_eval[-1] - self.t_eval[0]) / (self.n_times - 1)
         self.is_uniform = np.allclose(
             np.diff(self.t_eval), self.dt, rtol=1e-10, atol=1e-12

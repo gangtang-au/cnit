@@ -105,7 +105,12 @@ import xarray as xr
 import pint
 
 from ..utils.units import check_units, Q
-from ..utils.maths import _make_packed_numeric_interp, SolveError
+from ..utils.maths import (
+    SOLVER_ATOL,
+    SOLVER_RTOL,
+    SolveError,
+    _make_packed_numeric_interp,
+)
 from ..utils.data_utils import make_dataset_from_var_dict
 from ..utils.switches import check_binary_switches
 
@@ -1529,7 +1534,9 @@ class NitrogenCycleModelResult:
         # Calculate combined pools
         extra_var = {"NplsPLS": state["NplsP"] + state["NplsL"] + state["NplsS"]}
         extra_var["NplsPLSM"] = extra_var["NplsPLS"] + state["NplsM"]
-        extra_var["NflxNetPLSM"] = Q(np.gradient(extra_var["NplsPLSM"].m), "GtN/yr")
+        extra_var["NflxNetPLSM"] = Q(
+            np.gradient(extra_var["NplsPLSM"].m, time.to("yr").m), "GtN/yr"
+        )
 
         return make_dataset_from_var_dict({**state, **flux, **extra_var}, time)
 
@@ -1618,9 +1625,7 @@ class NitrogenCycleModel:
     )
     """Initialization time [yr].
 
-    Time point at which the initial pool sizes apply. The simulation time_axis must
-    start at or after this time. The default is the pre-industrial baseline year
-    (1850).
+    Time point at which the initial pool sizes apply. The default is 1850.
     """
 
     switch_Npls: tuple[int, ...] = field(
@@ -1674,7 +1679,8 @@ class NitrogenCycleModel:
         Parameters
         ----------
         time_axis
-            Time points for simulation [yr], aligned with the flux and effect series.
+            Requested output times [yr], aligned with the flux and effect series.
+            The first time must equal time0.
         NflxPU_s, NflxBNF_s, NflxAD_s, NflxFT_s, NflxLUgrs_s, NflxLUmin_s
             Nitrogen flux series [GtN/yr], aligned with ``time_axis``.
         eff_dT_*_s, eff_N_*_s, eff_LU_*_s
@@ -1692,9 +1698,6 @@ class NitrogenCycleModel:
 
         Raises
         ------
-        ValueError
-            If time_axis starts before time0. The simulation cannot run backwards
-            from the initialization time.
         SolveError
             If the numerical ODE solver fails to converge. This can occur due to
             numerical instability, runaway feedbacks, or inappropriate tolerance settings.
@@ -1741,26 +1744,32 @@ class NitrogenCycleModel:
 
         **Numerical Methods:**
 
-        Both stages use scipy.integrate.solve_ivp with:
+        Stage 1 uses scipy.integrate.solve_ivp with:
 
         - Adaptive time stepping (solver selects appropriate substeps)
         - Absolute tolerance: 1e-6 GtN
         - Relative tolerance: 1e-3
         - Default solver method (typically RK45)
-        - Stage 2 uses max_step=2 yr for stability due to fast mineral pool turnover
+
+        Stage 2 updates the mineral pool analytically over each time interval.
 
         **Pool Switches:**
 
         Pool dynamics can be selectively disabled using switch_Npls. When a switch
         is set to 0, the corresponding pool's rate of change is forced to zero,
         effectively freezing that pool at its initial value throughout the simulation.
-        If the mineral pool switch is 0, the mineral pool is set to zero throughout.
 
         The flux and effect series are converted to numeric interpolators once before
         integration, allowing adaptive solver evaluations between output times.
         """
 
         t_eval = time_axis.to("yr").m
+        time0 = self.time0.to("yr").m
+        if t_eval[0] != time0:
+            raise ValueError(f"time_axis must start at time0: {t_eval[0]} != {time0}")
+
+        t_span = (t_eval[0], t_eval[-1])
+
         # Pack the fluxes and environmental effect factors into a unified interpolator
         flux_and_effect_t = _make_packed_numeric_interp(
             [
@@ -1888,14 +1897,6 @@ class NitrogenCycleModel:
                 dydt[:] = 0
             return dydt
 
-        if time_axis[0] < self.time0:
-            raise ValueError(
-                f"time_axis starts before time0: {time_axis[0]} < {self.time0}"
-            )
-
-        # Prepare solver arguments
-        t_span = (self.time0.to("yr").m, t_eval[-1])
-
         raw = scipy.integrate.solve_ivp(
             func_to_solve_NplsPLS,
             t_span=t_span,
@@ -1905,10 +1906,8 @@ class NitrogenCycleModel:
                 self.NplsL0.to("GtN").m,
                 self.NplsS0.to("GtN").m,
             ),
-            atol=1e-6,
-            rtol=1e-3,
-            # max_step=2,
-            # method='LSODA',
+            atol=SOLVER_ATOL,
+            rtol=SOLVER_RTOL,
         )
 
         if not raw.success:
@@ -2002,7 +2001,7 @@ class NitrogenCycleModel:
             res_NplsM = {"NplsM": Q(NplsM, "GtN")}
 
         else:
-            res_NplsM = {"NplsM": Q(np.zeros_like(time_axis), "GtN")}
+            res_NplsM = {"NplsM": self.NplsM0 * np.ones(t_eval.shape)}
 
         return NitrogenCycleModelResult(
             n_state=res_NplsPLS | res_NplsM,
