@@ -587,8 +587,10 @@ class LanduseCalculator:
         - tau_rgr: Regrowth and afforestation decay timescale in years
         """
 
-        net_flux_a = self._to_numeric_series(net_flux, unit)
-        gross_flux_a = self._to_numeric_series(gross_flux, unit)
+        # Convert to the model's rate units and copy the magnitudes so in-place
+        # gross flux reconstruction cannot modify the caller's input series.
+        net_flux_a = np.array(net_flux.to(unit).m, dtype=float, copy=True)
+        gross_flux_a = np.array(gross_flux.to(unit).m, dtype=float, copy=True)
 
         time_step = float(time_step.to("yr").m)
         if not np.isfinite(time_step) or time_step <= 0:
@@ -649,32 +651,6 @@ class LanduseCalculator:
                 np.cumsum(afforest_decay_flux_a * time_step), amount_unit
             ),
         }
-
-    @staticmethod
-    def _to_numeric_series(
-        values: pint.Quantity,
-        unit: str,
-    ) -> np.ndarray:
-        """Convert a prevalidated flux series to a copied numeric array.
-
-        Experiment configs validate input units and series lengths before model
-        execution. This helper assumes those preconditions and only converts the
-        values to the calculation unit. The copy ensures in-place calculations
-        cannot alter caller inputs.
-
-        Parameters
-        ----------
-        values
-            Pint quantity containing one flux value per time interval.
-        unit
-            Unit to convert values to before dropping their units, such as
-            ``"GtC/yr"`` or ``"GtN/yr"``.
-        Returns
-        -------
-        numpy.ndarray
-            Copy of the converted flux magnitudes, with units removed.
-        """
-        return np.asarray(values.to(unit).m, dtype=float).copy()
 
     def _calculate_flux_series_numeric(
         self,
