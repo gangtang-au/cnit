@@ -151,7 +151,7 @@ by propagating effects forward in time:
       - Schedule afforestation decay over its rounded duration, based on the
         afforestation amount in the current interval.
 
-2. Calculate net flux: :math:`LUnet(t) = LUgrs(t) - LUrgr(t)`
+The implied net flux is :math:`LUnet(t) = LUgrs(t) - LUrgr(t)`
 
 The model uses range-difference scheduling for each contribution. For example, a
 contribution of 6 units of rate in intervals 1, 2, and 3 is recorded as ``+6`` at
@@ -586,10 +586,9 @@ class LanduseCalculator:
         interval. Positive gross flux schedules future regrowth; negative gross flux
         schedules future afforestation decay.
 
-        Method 1 takes gross flux as given and calculates net flux as gross flux minus
-        regrowth. For either method, a pulse is applied only within the simulated
-        horizon; any part extending beyond the final interval is not included in the
-        returned fluxes or cumulative quantities.
+        Method 1 uses the supplied gross flux directly. For either method, a pulse
+        is applied only within the simulated horizon. Any part extending beyond
+        the final interval is excluded from fluxes and cumulative quantities.
 
         Cumulative outputs are discrete integrals of their corresponding rates:
         each rate is multiplied by the interval duration before summation. When both
@@ -630,36 +629,19 @@ class LanduseCalculator:
             afforest_flux_a = np.zeros(length_input, dtype=float)
             afforest_decay_flux_a = np.zeros(length_input, dtype=float)
 
-            method_value = method_calc.to("1").m
-            if method_value == 0:
-                # Method 0: Use net flux as input (e.g., AFOLU emissions)
-                self._calculate_from_net_flux(
-                    net_flux_a,
-                    gross_flux_a,
-                    regrowth_flux_a,
-                    deforest_flux_a,
-                    afforest_flux_a,
-                    afforest_decay_flux_a,
-                    time_step,
-                    frc_rgr,
-                    tau_rgr,
-                    frc_afst_decay,
-                )
-            else:
-                # Method 1: Use gross flux as input (e.g., fCharvest emissions)
-                # When using gross flux directly, we need to copy the input values first
-                self._calculate_from_gross_flux(
-                    net_flux_a,
-                    gross_flux_a,
-                    regrowth_flux_a,
-                    deforest_flux_a,
-                    afforest_flux_a,
-                    afforest_decay_flux_a,
-                    time_step,
-                    frc_rgr,
-                    tau_rgr,
-                    frc_afst_decay,
-                )
+            self._calculate_flux_series_numeric(
+                net_flux_a,
+                gross_flux_a,
+                regrowth_flux_a,
+                deforest_flux_a,
+                afforest_flux_a,
+                afforest_decay_flux_a,
+                time_step,
+                frc_rgr,
+                tau_rgr,
+                frc_afst_decay,
+                method=method_calc.to("1").m,
+            )
 
         # Integrate each piecewise-constant flux rate over its interval.
         amount_unit = unit.replace("/yr", "")
@@ -710,7 +692,7 @@ class LanduseCalculator:
         """
         return np.asarray(values.to(unit).m, dtype=float).copy()
 
-    def _calculate_from_net_flux(
+    def _calculate_flux_series_numeric(
         self,
         net_flux_values: np.ndarray,
         gross_flux_values: np.ndarray,
@@ -722,87 +704,46 @@ class LanduseCalculator:
         frc_rgr: float,
         tau_rgr: float,
         frc_afst_decay: float,
+        method: float,
     ) -> None:
-        """Derive gross flux from net input and schedule regrowth and afforestation decay.
+        """Schedule regrowth and afforestation decay from net or gross input.
 
-        At each interval, ``gross = net + regrowth`` already scheduled for that
-        interval. Positive gross flux is deforestation: its interval amount is
-        ``gross * time_step``, and the ``frc_rgr`` fraction is spread uniformly over
-        ``tau_rgr`` years, rounded to the nearest whole number of model intervals
-        (at least one). Negative gross flux is afforestation: its magnitude determines
-        the amount whose ``frc_afst_decay`` fraction decays over the same duration.
-        The current interval's event starts affecting the following interval.
+        **Method 0 (net input)**
 
-        All flux arrays are numeric and modified in place. A pulse is truncated at
-        the end of the simulation array.
-        """
-        length = net_flux_values.size
-        regrowth_rate_deltas = np.zeros(length + 1, dtype=float)
-        decay_rate_deltas = np.zeros(length + 1, dtype=float)
-        regrowth_rate = 0.0
-        decay_rate = 0.0
-        # Each land-use legacy flux (regrowth or afforestation decay) stays active
-        # for this many whole model intervals after its triggering event.
-        pulse_interval_count = max(1, round(tau_rgr / time_step))
-        pulse_duration = pulse_interval_count * time_step
+        At interval ``i``, first apply regrowth scheduled by earlier deforestation
+        events. Recover the gross rate as ``gross[i] = net[i] + regrowth[i]``.
+        This calculation is sequential because the resulting gross rate
+        determines future regrowth.
 
-        for i, net_flux in enumerate(net_flux_values):
-            # Apply changes scheduled for this interval before reading its fluxes.
-            regrowth_rate += regrowth_rate_deltas[i]
-            decay_rate += decay_rate_deltas[i]
-            regrowth_flux_values[i] = regrowth_rate
-            afforest_decay_flux_values[i] = decay_rate
+        **Method 1 (gross input)**
 
-            gross_flux = net_flux + regrowth_flux_values[i]
-            gross_flux_values[i] = gross_flux
+        Use the supplied gross rate directly. The implied net rate is
+        ``gross[i] - regrowth[i]``. It is not stored or returned. Afforestation
+        decay is tracked separately and does not enter this conversion.
 
-            if gross_flux > 0:
-                deforest_flux_values[i] = gross_flux
-                deforestation_amount = gross_flux * time_step
-                self._schedule_future_pulse(
-                    regrowth_rate_deltas,
-                    start_index=i + 1,
-                    amount=deforestation_amount * frc_rgr,
-                    interval_count=pulse_interval_count,
-                    pulse_duration=pulse_duration,
-                )
-            else:
-                afforest_flux_values[i] = -gross_flux
-                afforestation_amount = afforest_flux_values[i] * time_step
-                self._schedule_future_pulse(
-                    decay_rate_deltas,
-                    start_index=i + 1,
-                    amount=afforestation_amount * frc_afst_decay,
-                    interval_count=pulse_interval_count,
-                    pulse_duration=pulse_duration,
-                )
+        **Recovery shared by both methods**
 
-    def _calculate_from_gross_flux(
-        self,
-        net_flux_values: np.ndarray,
-        gross_flux_values: np.ndarray,
-        regrowth_flux_values: np.ndarray,
-        deforest_flux_values: np.ndarray,
-        afforest_flux_values: np.ndarray,
-        afforest_decay_flux_values: np.ndarray,
-        time_step: float,
-        frc_rgr: float,
-        tau_rgr: float,
-        frc_afst_decay: float,
-    ) -> None:
-        """Use gross input to derive net flux and schedule regrowth and afforestation decay.
+        - Positive gross flux represents deforestation. The amount scheduled
+          for regrowth is ``gross * time_step * frc_rgr``.
+        - Negative gross flux represents afforestation. Its magnitude is
+          recorded as a positive afforestation rate. The amount scheduled
+          for decay is ``-gross * time_step * frc_afst_decay``, where
+          ``frc_afst_decay = 1 - frc_rgr``.
+        - Zero gross flux adds no new pulse. Earlier pulses can still contribute.
 
-        Positive gross flux is deforestation; negative gross flux is afforestation.
-        Their interval amounts are multiplied by ``time_step`` before applying the
-        regrowth or afforestation-decay fraction. Each resulting amount is spread over
-        ``tau_rgr`` years, rounded to the nearest whole number of model intervals (at
-        least one), starting in the following interval. After all events are scheduled,
-        ``net_flux_values`` is updated in place to ``gross_flux_values`` minus
-        ``regrowth_flux_values``.
+        Each pulse starts at interval ``i + 1`` and spreads its amount uniformly
+        over ``max(1, round(tau_rgr / time_step))`` intervals. Dividing by the
+        rounded duration in years gives the rate. Overlapping rates add.
+        If a pulse extends beyond the simulation, the remaining amount is
+        omitted without increasing the rate in the available intervals.
 
-        Inputs and outputs are numeric arrays in compatible rate units. The caller's
-        original quantities are not modified because the shared calculation method
-        works on copies.
+        **Units and array updates**
+
+        Rates are in GtC/yr or GtN/yr and both time parameters are in years.
+        The caller supplies zero-filled component arrays, which are populated
+        in place. Only method 0 overwrites ``gross_flux_values``. Neither method
+        changes ``net_flux_values``. The wrapper works on numeric copies so the
+        original Pint quantities remain unchanged.
         """
         length = gross_flux_values.size
         regrowth_rate_deltas = np.zeros(length + 1, dtype=float)
@@ -814,12 +755,18 @@ class LanduseCalculator:
         pulse_interval_count = max(1, round(tau_rgr / time_step))
         pulse_duration = pulse_interval_count * time_step
 
-        for i, gross_flux in enumerate(gross_flux_values):
-            # Apply changes scheduled for this interval before recording its fluxes.
+        for i in range(length):
+            # Apply changes scheduled for this interval before reading its fluxes.
             regrowth_rate += regrowth_rate_deltas[i]
             decay_rate += decay_rate_deltas[i]
             regrowth_flux_values[i] = regrowth_rate
             afforest_decay_flux_values[i] = decay_rate
+
+            # Add back earlier regrowth before classifying a net input.
+            # Gross input already gives the event rate directly.
+            if method == 0:
+                gross_flux_values[i] = net_flux_values[i] + regrowth_rate
+            gross_flux = gross_flux_values[i]
 
             if gross_flux > 0:
                 deforest_flux_values[i] = gross_flux
@@ -841,8 +788,6 @@ class LanduseCalculator:
                     interval_count=pulse_interval_count,
                     pulse_duration=pulse_duration,
                 )
-
-        net_flux_values[:] = gross_flux_values - regrowth_flux_values
 
     @staticmethod
     def _schedule_future_pulse(
