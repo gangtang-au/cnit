@@ -410,9 +410,8 @@ class NitrogenPUBNFCalculator:
         This deficit is a key diagnostic variable used in nitrogen effect calculation
         to determine compensatory responses in various carbon-nitrogen processes (see
         methods in ``EffectCarbonNitrogenCouplingCalculator``). The nitrogen effect
-        on NPP follows an exponential response:  :math:`\\epsilon_{N(NPP)} = e^{s_{
-        NPP2PUdef} \\times PUdef}`, where the resulting effect is used to calculate actual NPP
-        from potential NPP.
+        on NPP follows an exponential response. Multiply potential NPP by
+        :math:`\\epsilon_{N(NPP)} = e^{-s_{NPP2PUdef} \\times PUdef}` to obtain actual NPP.
 
         This formulation does not explicitly represent the full ecosystem mineral
         nitrogen budget, which would include additional fluxes such as microbial
