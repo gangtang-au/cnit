@@ -117,9 +117,7 @@ def test_parameter_csv_rejects_duplicate_parameter_rows(tmp_path):
         CarbonNitrogenCycleModelConfig.from_parameter_csv(csv_path, "example")
 
 
-def test_missing_nitrogen_pool_parameter_uses_defaults(
-    tmp_path,
-):
+def test_missing_nitrogen_pools_use_defaults(tmp_path):
     csv_path = tmp_path / "carbon_only.csv"
     csv_path.write_text(
         "parameter,unit,example\nswitch_N,dimensionless,1\nNPP0,GtC/yr,50\n",
@@ -130,6 +128,9 @@ def test_missing_nitrogen_pool_parameter_uses_defaults(
 
     assert config.switch_N == Q(1, "1")
     assert config.switch_Npls == (1, 1, 1, 1)
+    defaults = CarbonNitrogenCycleModelConfig()
+    for name in ("NplsP0", "NplsL0", "NplsS0", "NplsM0"):
+        assert getattr(config, name) == getattr(defaults, name)
 
 
 def test_config_can_be_created_from_parameter_dict():
@@ -168,10 +169,13 @@ def test_from_config_propagates_parameters_to_model_components():
     "name", ["CplsP0", "CplsL0", "CplsS0", "NplsP0", "NplsL0", "NplsS0", "NplsM0"]
 )
 @pytest.mark.parametrize("switch_n", [0, 1])
-def test_initial_pools_must_be_positive(name, switch_n):
+@pytest.mark.parametrize("value", [0, -1])
+def test_initial_pools_must_be_positive(name, switch_n, value):
     unit = "GtC" if name.startswith("C") else "GtN"
     with pytest.raises(ValueError, match=name):
-        CarbonNitrogenCycleModelConfig(switch_N=Q(switch_n, "1"), **{name: Q(0, unit)})
+        CarbonNitrogenCycleModelConfig(
+            switch_N=Q(switch_n, "1"), **{name: Q(value, unit)}
+        )
 
 
 def test_csv_rejects_zero_plant_pool_with_nitrogen_enabled(tmp_path):
@@ -300,13 +304,6 @@ def test_config_rejects_fraction_partitions_above_one(parameters, message):
 def test_config_rejects_nonpositive_turnover_times(name, value):
     with pytest.raises(ValueError, match=name):
         CarbonNitrogenCycleModelConfig.from_dict({name: value})
-
-
-@pytest.mark.parametrize("name", ["CplsP0", "NplsM0"])
-def test_config_rejects_negative_initial_pool_sizes(name):
-    unit = "GtC" if name.startswith("C") else "GtN"
-    with pytest.raises(ValueError, match=name):
-        CarbonNitrogenCycleModelConfig.from_dict({name: Q(-1, unit)})
 
 
 @pytest.mark.parametrize(

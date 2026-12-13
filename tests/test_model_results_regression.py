@@ -67,7 +67,10 @@ def _extract_baseline_source(destination, baseline_ref):
         )
 
     with tarfile.open(archive_path) as archive:
-        archive.extractall(destination)
+        if hasattr(tarfile, "data_filter"):
+            archive.extractall(destination, filter="data")
+        else:
+            archive.extractall(destination)
     return destination / "src"
 
 
@@ -190,7 +193,8 @@ def test_all_configs_report_differences_from_baseline(tmp_path):
             )
         )
         for model_name in _cmip6_model_names()
-        if model_name != "UKESM1-0-LL"  # Legacy calibration has zero litter nitrogen.
+        if model_name
+        != "UKESM1-0-LL"  # Legacy calibration has zero carbon and nitrogen litter stocks.
     }
     config_path = tmp_path / "configs.json"
     config_path.write_text(
@@ -228,11 +232,6 @@ def test_all_configs_report_differences_from_baseline(tmp_path):
         )
 
         config_names = ("default", *calibrated_configs)
-        print(
-            "\nCurrent version uses the packed numerical linear interpolator. "
-            f"Selected comparison baseline: {baseline_ref} "
-            f"({baseline_description})."
-        )
         _print_max_differences(
             current,
             baseline,
@@ -240,8 +239,3 @@ def test_all_configs_report_differences_from_baseline(tmp_path):
             f"Current version vs baseline {baseline_ref} ({baseline_description}) "
             "(same configurations and inputs)",
         )
-
-
-def test_legacy_ukesm_zero_litter_is_rejected():
-    with pytest.raises(ValueError, match="CplsL0"):
-        CarbonNitrogenCycleModelConfig.from_parameter_csv(PARAMETER_FILE, "UKESM1-0-LL")

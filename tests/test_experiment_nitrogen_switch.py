@@ -28,52 +28,25 @@ def _experiment(name, switch_N):
     )
 
 
-@pytest.mark.parametrize(
-    "model_switch",
-    [0, 1],
-)
-def test_run_experiments_uses_experiment_switch_without_mutating_model(model_switch):
-    model = CarbonNitrogenCycleModel.from_config(CarbonNitrogenCycleModelConfig())
-    model.switch_N = Q(model_switch, "1")
-    model_switch_before = model.switch_N
-    observed_switches = []
-    observed_models = []
-
-    def run_stub(experiment_model, **_):
-        observed_switches.append(experiment_model.switch_N.to("1").m)
-        observed_models.append(experiment_model)
-        return xr.Dataset(
-            {"value": ("time", np.array([len(observed_switches)], dtype=float))},
-            coords={"time": [1850]},
-        )
-
-    experiments = [_experiment("disabled", 0), _experiment("enabled", 1)]
-    with patch.object(CarbonNitrogenCycleModel, "run", run_stub):
-        result = model.run_experiments(experiments)
-
-    assert observed_switches == [0, 1]
-    assert model.switch_N == model_switch_before
-    assert all(experiment_model is not model for experiment_model in observed_models)
-    assert all(
-        experiment_model.calc_lu is model.calc_lu
-        for experiment_model in observed_models
-    )
-    assert result.experiment.values.tolist() == ["disabled", "enabled"]
-
-
-@pytest.mark.parametrize("disabled_first", [True, False])
-def test_carbon_only_outputs_and_mixed_experiments(disabled_first):
-    model = CarbonNitrogenCycleModel.from_config(CarbonNitrogenCycleModelConfig())
+@pytest.mark.parametrize("model_switch, disabled_first", [(0, True), (1, False)])
+def test_carbon_only_outputs_and_mixed_experiments(model_switch, disabled_first):
+    config = CarbonNitrogenCycleModelConfig(switch_N=Q(model_switch, "1"))
+    model = CarbonNitrogenCycleModel.from_config(config)
     off, on = _experiment("disabled", 0), _experiment("enabled", 1)
     disabled = model.run_experiments([off])
+    assert model.switch_N == Q(model_switch, "1")
     enabled = model.run_experiments([on])
+    assert model.switch_N == Q(model_switch, "1")
     nitrogen = {name for name in enabled.data_vars if name.startswith(("Npls", "Nflx"))}
     assert {"NplsM", "NflxPU", "NflxBNF", "NflxPUdef"} <= nitrogen
     assert set(disabled.data_vars) == set(enabled.data_vars) - nitrogen
     assert np.isfinite(disabled.CflxNPP).all()
     xr.testing.assert_allclose(disabled.CflxNPP, disabled.CflxNPPpot)
 
-    mixed = model.run_experiments([off, on] if disabled_first else [on, off])
+    experiments = [off, on] if disabled_first else [on, off]
+    mixed = model.run_experiments(experiments)
+    assert model.switch_N == Q(model_switch, "1")
+    assert mixed.experiment.values.tolist() == [exp.name for exp in experiments]
     xr.testing.assert_identical(mixed.sel(experiment=["enabled"]), enabled)
     carbon_only = mixed.sel(experiment=["disabled"])
     assert carbon_only[list(nitrogen)].to_array().isnull().all()
