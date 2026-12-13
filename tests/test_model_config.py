@@ -154,7 +154,6 @@ def test_from_config_propagates_parameters_to_model_components():
     assert model.calc_eff_CO2.CO2ref == config.CO2ref
     assert model.calc_eff_dT.sns_NPP2dT == config.sns_NPP2dT
     assert model.calc_eff_CN.sns_NPP2PUdef == config.sns_NPP2PUdef
-    assert model.calc_eff_CN.NPP0 == config.NPP0
     assert model.calc_npp_lpr.NPP0 == config.NPP0
     assert model.calc_pu_bnf.PU0 == config.PU0
     assert model.mdl_c_cycle.CplsP0 == config.CplsP0
@@ -321,15 +320,27 @@ def test_all_numeric_parameters_reject_nonfinite_values(name, invalid):
         CarbonNitrogenCycleModelConfig.from_dict({name: value})
 
 
+@pytest.mark.parametrize("switch_n", [0, 1])
+@pytest.mark.parametrize("value", [0, -1])
+def test_npp0_must_be_positive(switch_n, value):
+    with pytest.raises(ValueError, match="NPP0"):
+        CarbonNitrogenCycleModelConfig(
+            switch_N=Q(switch_n, "1"), NPP0=Q(value, "GtC/yr")
+        )
+
+
 def test_finite_signed_sensitivities_and_zero_fluxes_remain_valid():
     config = CarbonNitrogenCycleModelConfig.from_dict(
         {
             "sns_NPP2dT": Q(-0.1, "1/K"),
-            "NPP0": Q(0, "GtC/yr"),
+            "LPR0": Q(0, "GtC/yr"),
+            "PU0": Q(0, "GtN/yr"),
+            "BNF0": Q(0, "GtN/yr"),
         }
     )
     assert config.sns_NPP2dT == Q(-0.1, "1/K")
-    assert config.NPP0 == Q(0, "GtC/yr")
+    assert config.LPR0 == Q(0, "GtC/yr")
+    assert config.PU0 == config.BNF0 == Q(0, "GtN/yr")
 
 
 @pytest.mark.parametrize(

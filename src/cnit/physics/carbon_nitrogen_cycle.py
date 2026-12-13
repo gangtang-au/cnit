@@ -303,7 +303,6 @@ class CarbonNitrogenCycleModel:
             sns_PU2NPPrd=config.sns_PU2NPPrd,
             eff_C_BNF_max=config.eff_C_BNF_max,
             sns_BNF2NPPrd=config.sns_BNF2NPPrd,
-            NPP0=config.NPP0,
         )
         calc_eff_LU = EffectLanduseCalculator(
             sns_cLP2LUrgr=config.sns_cLP2LUrgr,

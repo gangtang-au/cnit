@@ -1435,17 +1435,6 @@ class EffectCarbonNitrogenCouplingCalculator:
     Higher values indicate stronger coupling between NPP and fixation.
     """
 
-    # Reference Values
-    NPP0: pint.Quantity = field(
-        default=Q(50, "GtC/yr"),
-        validator=check_units("GtC/yr"),
-    )
-    """Reference net primary production.
-
-    Baseline NPP used to calculate relative changes in production [GtC/yr].
-    Used to normalize NPP effects on various processes.
-    """
-
     def calculate_eff_N_NPP(
         self,
         NflxPUdef: pint.Quantity,

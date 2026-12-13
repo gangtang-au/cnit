@@ -32,7 +32,7 @@ class CarbonNitrogenCycleModelConfig:
     Quantity fields require dimensionally compatible units. The units shown in the
     parameter tables are recommended units; equivalent units are accepted. On creation,
     the config checks that all numeric parameters are finite, along with fraction
-    ranges, allocation sums, positive turnover times, and non-negative initial pools.
+    ranges, allocation sums, and strictly positive NPP0, turnover times and initial pools.
 
     The tables summarize defaults and parameter meanings. The class attributes below
     provide the detailed attribute documentation, and the physics API documents the
@@ -1263,6 +1263,9 @@ class CarbonNitrogenCycleModelConfig:
             value = float(getattr(self, name).to("yr").m)
             if value <= 0:
                 raise ValueError(f"{name} must be a positive finite duration in years.")
+
+        if self.NPP0.to("GtC/yr").m <= 0:
+            raise ValueError("NPP0 must be finite and positive.")
 
         pool_names = (
             "CplsP0",
