@@ -6,11 +6,10 @@ from cnit.physics.carbon_nitrogen_cycle import CarbonNitrogenCycleModel
 from cnit.utils.units import Q
 
 
-def test_equilibrium_initialization_keeps_carbon_and_nitrogen_pools_stable():
+@pytest.fixture
+def equilibrium_forcing():
     config = CarbonNitrogenCycleModelConfig()
-    model = CarbonNitrogenCycleModel.from_config(config)
-
-    equilibrium_forcing = {
+    return {
         "dT_s": Q([0.0], "K"),
         "CO2_s": Q([config.CO2ref.to("ppm").m], "ppm"),
         "CemsLUnet_s": Q([0.0], "GtC/yr"),
@@ -21,7 +20,31 @@ def test_equilibrium_initialization_keeps_carbon_and_nitrogen_pools_stable():
         "NemsLUgrs_s": Q([0.0], "GtN/yr"),
         "NemsLUmin_s": Q([0.0], "GtN/yr"),
     }
-    equilibrium = model.calculate_mdl_eqm0(**equilibrium_forcing)
+
+
+@pytest.mark.parametrize("step", [0.25, 1.0, 5.0])
+def test_equilibrium_matches_initial_plant_balance(equilibrium_forcing, step):
+    config = CarbonNitrogenCycleModelConfig(method_cLU=Q(0, "1"))
+    model = CarbonNitrogenCycleModel.from_config(config)
+    equilibrium_forcing["CemsLUnet_s"] = Q([2.0], "GtC/yr")
+    time_axis = config.time0 + Q(np.arange(3) * step, "yr")
+    equilibrium = model.calculate_mdl_eqm0(
+        time_step=Q(step, "yr").to("day"), **equilibrium_forcing
+    )
+    forcing = {name: value * np.ones(3) for name, value in equilibrium_forcing.items()}
+    initial = model.run(time_axis=time_axis, **forcing).isel(time=0)
+    expected = initial.CflxNPP2P - initial.CflxLPR - initial.CflxLUgrs2P
+    np.testing.assert_allclose(
+        equilibrium["CflxLP_inverse"].to("GtC/yr").m, expected.item()
+    )
+
+
+def test_equilibrium_initialization_keeps_carbon_and_nitrogen_pools_stable(
+    equilibrium_forcing,
+):
+    config = CarbonNitrogenCycleModelConfig()
+    model = CarbonNitrogenCycleModel.from_config(config)
+    equilibrium = model.calculate_mdl_eqm0(time_step=Q(1, "yr"), **equilibrium_forcing)
 
     for pool in ("P", "L", "S"):
         tau = equilibrium[f"tau_Cpls{pool}_inverse"]

@@ -564,10 +564,11 @@ class CarbonNitrogenCycleModel:
         :py:meth:`cnit.physics.carbon_cycle.CarbonCycleModel.run`: Carbon cycle solution
         :py:meth:`cnit.physics.nitrogen_cycle.NitrogenCycleModel.run`: Nitrogen cycle solution
         """
+        time_step = time_axis[1] - time_axis[0]
         CflxLU_s = self.calc_lu.calculate_CflxLU_series(
             CemsLUnet_s=CemsLUnet_s,
             CemsLUgrs_s=CemsLUgrs_s,
-            time_axis=time_axis,
+            time_step=time_step,
         )
         CflxLUrgr_s = CflxLU_s["CflxLUrgr"]
         CflxLUgrs_s = CflxLU_s["CflxLUgrs"]
@@ -642,7 +643,7 @@ class CarbonNitrogenCycleModel:
                 NemsLUnet_s=NemsLUnet_s,
                 NemsLUgrs_s=NemsLUgrs_s,
                 NemsLUmin_s=NemsLUmin_s,
-                time_axis=time_axis,
+                time_step=time_step,
             )
             NflxLUgrs_s = NflxLU_s["NflxLUgrs"]
             NflxLUmin_s = NflxLU_s["NflxLUmin"]
@@ -918,6 +919,7 @@ class CarbonNitrogenCycleModel:
         NemsLUnet_s: pint.Quantity,
         NemsLUgrs_s: pint.Quantity,
         NemsLUmin_s: pint.Quantity,
+        time_step: pint.Quantity,
     ):
         """
         Calculate equilibrium initial state for the model.
@@ -951,6 +953,11 @@ class CarbonNitrogenCycleModel:
             Time series of gross land use nitrogen emissions [GtN/yr]. Only first value used.
         NemsLUmin_s
             Time series of land use mineral nitrogen emissions [GtN/yr]. Only first value used.
+        time_step
+            Duration of the first forcing interval [yr].
+            Use the same spacing as the transient simulation. As in run(), the
+            first interval contributes to the cumulative land-use effect on NPP,
+            even when only one forcing value is supplied.
 
         Returns
         -------
@@ -992,6 +999,7 @@ class CarbonNitrogenCycleModel:
             eqm = model.calculate_mdl_eqm0(
                 dT_s=preindustrial_temp,
                 CO2_s=preindustrial_CO2,
+                time_step=time_axis[1] - time_axis[0],
                 # ... other preindustrial inputs ...
             )
 
@@ -999,7 +1007,7 @@ class CarbonNitrogenCycleModel:
             model.mdl_c_cycle.CplsP0 = eqm_pool_sizes["CplsP"]
 
             # Set equilibrium turnover times
-            model.mdl_c_cycle.calc_c_turnover. tau_CplsP = eqm["tau_CplsP_inverse"]
+            model.mdl_c_cycle.calc_c_turnover.tau_CplsP = eqm["tau_CplsP_inverse"]
 
         See Also
         --------
@@ -1011,6 +1019,7 @@ class CarbonNitrogenCycleModel:
         CflxLU_s = self.calc_lu.calculate_CflxLU_series(
             CemsLUnet_s=CemsLUnet_s[:1],
             CemsLUgrs_s=CemsLUgrs_s[:1],
+            time_step=time_step,
         )
         CflxLUrgr_s = CflxLU_s["CflxLUrgr"]
 
@@ -1031,6 +1040,7 @@ class CarbonNitrogenCycleModel:
                 NemsLUnet_s=NemsLUnet_s[:1],
                 NemsLUgrs_s=NemsLUgrs_s[:1],
                 NemsLUmin_s=NemsLUmin_s[:1],
+                time_step=time_step,
             )
             NflxLUgrs = NflxLU_s["NflxLUgrs"][0]
             NflxLUmin = NflxLU_s["NflxLUmin"][0]

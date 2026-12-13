@@ -212,7 +212,7 @@ See Also
 :py:class:`~cnit.physics.effects.EffectLanduseCalculator`: Environmental effects from land use changes
 """
 
-from typing import Dict, Optional
+from typing import Dict
 from attrs import define, field
 import numpy as np
 import pint
@@ -231,12 +231,12 @@ class LanduseCalculator:
     afforestation is essential for scenarios involving carbon dioxide removal (CDR)
     and net-zero targets.
 
-    The calculator operates on evenly spaced time series aligned with ``time_axis``.
+    The calculator operates on evenly spaced time series with interval ``time_step``.
     Each net or gross land-use emission rate is held constant over its following
     interval. Direct mineral-nitrogen land-use emissions are passed through unchanged.
     Regrowth and afforestation decay are scheduled over ``tau_rgr`` years, with the
-    duration rounded to the nearest whole number of model intervals (at least one). If
-    no time axis is supplied, samples are treated as annual. Experiment configs validate
+    duration rounded to the nearest whole number of model intervals (at least one).
+    Supply a positive interval, including for annual data. Experiment configs validate
     input units, series lengths, and time-axis regularity before model execution. Direct
     calls to this calculator assume those inputs are valid and aligned. Direct callers
     must also provide ``0 <= frc_rgr <= 1`` and a positive ``tau_rgr``.
@@ -294,7 +294,7 @@ class LanduseCalculator:
         self,
         CemsLUnet_s: pint.Quantity,
         CemsLUgrs_s: pint.Quantity,
-        time_axis: Optional[pint.Quantity] = None,
+        time_step: pint.Quantity,
     ) -> Dict[str, pint.Quantity]:
         """
         Calculate carbon flux time series from land-use input series.
@@ -312,15 +312,10 @@ class LanduseCalculator:
         CemsLUgrs_s
             Gross land use carbon emission time series [GtC/yr]. Can be positive
             (deforestation) or negative (afforestation). Used when method_cLU=1.
-        time_axis
-            Time coordinates aligned with the input series [yr]. They must be
-            one-dimensional, strictly increasing, evenly spaced, and have the same
-            length as the flux series. Each coordinate marks the start of the
-            corresponding flux interval. Thus, the last value is also applied over
-            one interval after the final coordinate. These conditions are checked by
-            the experiment config when used through the model. Direct callers must
-            supply an axis satisfying these requirements. If omitted, each value
-            represents a one-year interval.
+        time_step
+            Uniform duration of each flux interval [yr].
+            Each rate applies from the start of its interval, including the
+            final value, which contributes one full interval to cumulative fluxes.
 
         Returns
         -------
@@ -423,7 +418,7 @@ class LanduseCalculator:
             method_calc=self.method_cLU,
             unit="GtC/yr",
             prefix="Cflx",
-            time_axis=time_axis,
+            time_step=time_step,
         )
 
     def calculate_NflxLU_series(
@@ -431,7 +426,7 @@ class LanduseCalculator:
         NemsLUnet_s: pint.Quantity,
         NemsLUgrs_s: pint.Quantity,
         NemsLUmin_s: pint.Quantity,
-        time_axis: Optional[pint.Quantity] = None,
+        time_step: pint.Quantity,
     ) -> Dict[str, pint.Quantity]:
         """
         Calculate nitrogen flux time series from land-use input series.
@@ -453,15 +448,10 @@ class LanduseCalculator:
             Direct land use nitrogen emission from mineral pool time series [GtN/yr].
             Represents gaseous losses (NH₃, NOₓ, N₂O) during land conversion,
             primarily from agricultural activities.
-        time_axis
-            Time coordinates aligned with the input series [yr]. They must be
-            one-dimensional, strictly increasing, evenly spaced, and have the same
-            length as the flux series. Each coordinate marks the start of the
-            corresponding flux interval. Thus, the last value is also applied over
-            one interval after the final coordinate. These conditions are checked by
-            the experiment config when used through the model. Direct callers must
-            supply an axis satisfying these requirements. If omitted, each value
-            represents a one-year interval.
+        time_step
+            Uniform duration of each flux interval [yr].
+            Each rate applies from the start of its interval, including the
+            final value, which contributes one full interval to cumulative fluxes.
 
         Returns
         -------
@@ -526,7 +516,7 @@ class LanduseCalculator:
             method_calc=self.method_nLU,
             unit="GtN/yr",
             prefix="Nflx",
-            time_axis=time_axis,
+            time_step=time_step,
         )
 
         # This direct mineral-pool loss needs unit conversion, not land-use processing.
@@ -539,7 +529,7 @@ class LanduseCalculator:
         method_calc: pint.Quantity,
         unit: str,
         prefix: str,
-        time_axis: Optional[pint.Quantity],
+        time_step: pint.Quantity,
     ) -> Dict[str, pint.Quantity]:
         """
         Core flux calculation engine used by both carbon and nitrogen methods.
@@ -562,14 +552,10 @@ class LanduseCalculator:
             Unit string for flux quantities (e.g., "GtC/yr" or "GtN/yr").
         prefix
             Prefix for output dictionary keys ("Cflx" or "Nflx").
-        time_axis
-            Time coordinates aligned with each flux value [yr]. Their spacing sets
-            the duration represented by each rate. If ``None``, values are treated
-            as annual. Otherwise, callers must provide an axis matching the flux
-            length that is finite, strictly increasing, and evenly spaced. The model
-            experiment config checks these conditions; this internal method assumes
-            they are satisfied. Each coordinate starts an interval, including the
-            final coordinate.
+        time_step
+            Uniform duration of each interval [yr]. The same duration applies to
+            every rate, including the last, and sets the resolution of recovery
+            pulses and cumulative fluxes.
 
         Returns
         -------
@@ -604,11 +590,9 @@ class LanduseCalculator:
         net_flux_a = self._to_numeric_series(net_flux, unit)
         gross_flux_a = self._to_numeric_series(gross_flux, unit)
 
-        if time_axis is None:
-            time_step = 1.0
-        else:
-            time_values = np.asarray(time_axis.to("yr").m, dtype=float)
-            time_step = float(np.diff(time_values)[0])
+        time_step = float(time_step.to("yr").m)
+        if not np.isfinite(time_step) or time_step <= 0:
+            raise ValueError("time_step must be finite and positive.")
 
         # Physical ranges for these parameters are checked by the model config.
         # This calculation path only converts them to the units used below.

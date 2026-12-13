@@ -22,6 +22,7 @@ def test_single_deforestation_event_produces_configured_regrowth_fraction():
     fluxes = calculator.calculate_CflxLU_series(
         CemsLUnet_s=Q(np.zeros(years), "GtC/yr"),
         CemsLUgrs_s=Q(gross_emissions, "GtC/yr"),
+        time_step=Q(1, "yr"),
     )
 
     regrowth = fluxes["CflxLUrgr"].to("GtC/yr").m
@@ -46,13 +47,12 @@ def test_subannual_gross_flux_rounds_regrowth_and_afforestation_decay_duration()
         tau_rgr=Q(1.4, "yr"),
         method_cLU=Q(1, "1"),
     )
-    time_axis = Q(np.arange(5) * 0.5, "yr")
     gross_emissions = Q([2.0, -2.0, 0.0, 0.0, 0.0], "GtC/yr")
 
     fluxes = calculator.calculate_CflxLU_series(
         CemsLUnet_s=Q(np.zeros(5), "GtC/yr"),
         CemsLUgrs_s=gross_emissions,
-        time_axis=time_axis,
+        time_step=Q(0.5, "yr"),
     )
 
     # Each rate applies for half a year. A 1.4-year timescale becomes three steps
@@ -81,13 +81,12 @@ def test_subannual_net_flux_reconstructs_gross_flux_with_regrowth():
         tau_rgr=Q(1.25, "yr"),
         method_cLU=Q(0, "1"),
     )
-    time_axis = Q(np.arange(4) * 0.5, "yr")
     net_emissions = Q([2.0, 0.0, 0.0, 0.0], "GtC/yr")
 
     fluxes = calculator.calculate_CflxLU_series(
         CemsLUnet_s=net_emissions,
         CemsLUgrs_s=Q(np.zeros(4), "GtC/yr"),
-        time_axis=time_axis,
+        time_step=Q(0.5, "yr"),
     )
 
     gross = fluxes["CflxLUgrs"].to("GtC/yr").m

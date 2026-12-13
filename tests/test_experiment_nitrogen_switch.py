@@ -115,6 +115,6 @@ def test_carbon_only_equilibrium_skips_nitrogen_land_use():
     with patch.object(
         type(model.calc_lu), "calculate_NflxLU_series", side_effect=AssertionError
     ):
-        equilibrium = model.calculate_mdl_eqm0(**inputs)
+        equilibrium = model.calculate_mdl_eqm0(time_step=Q(1, "yr"), **inputs)
     assert np.isfinite(equilibrium["tau_CplsP_inverse"].m)
     assert "tau_NplsP_inverse" not in equilibrium

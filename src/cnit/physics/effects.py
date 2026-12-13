@@ -791,17 +791,22 @@ class EffectCO2Calculator:
                 return eff_CO2_sig
 
         # calculate the rectangular hyperbolic form (GIFFORD) CO2 effect factors
-        CO2_680 = Q(680, "ppm")
-        CO2_340 = Q(340, "ppm")
-        r = (1 + self.sns_CO2_log * np.log(CO2_680 / self.CO2ref)) / (
-            1 + self.sns_CO2_log * np.log(CO2_340 / self.CO2ref)
-        )
-        s_CO2_rect = ((CO2_680 - self.CO2b) - r * (CO2_340 - self.CO2b)) / (
-            (r - 1) * (CO2_680 - self.CO2b) * (CO2_340 - self.CO2b)
-        )
-        eff_CO2_rect = (1 / (self.CO2ref - self.CO2b) + s_CO2_rect) / (
-            1 / (CO2 - self.CO2b) + s_CO2_rect
-        )
+        if self.sns_CO2_log == 0:
+            # At zero sensitivity r = 1, so s_CO2_rect is undefined.
+            # The rectangular response tends to unity at every concentration.
+            eff_CO2_rect = Q(np.ones_like(CO2.m, dtype=float), "1")
+        else:
+            CO2_680 = Q(680, "ppm")
+            CO2_340 = Q(340, "ppm")
+            r = (1 + self.sns_CO2_log * np.log(CO2_680 / self.CO2ref)) / (
+                1 + self.sns_CO2_log * np.log(CO2_340 / self.CO2ref)
+            )
+            s_CO2_rect = ((CO2_680 - self.CO2b) - r * (CO2_340 - self.CO2b)) / (
+                (r - 1) * (CO2_680 - self.CO2b) * (CO2_340 - self.CO2b)
+            )
+            eff_CO2_rect = (1 / (self.CO2ref - self.CO2b) + s_CO2_rect) / (
+                1 / (CO2 - self.CO2b) + s_CO2_rect
+            )
 
         if method == 1:
             return eff_CO2_rect
