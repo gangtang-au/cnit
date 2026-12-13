@@ -1734,20 +1734,8 @@ class NitrogenCycleModel:
                 eff_LU_nSR_s,
             ],
             t_eval,
-            [
-                "GtN/yr",
-                "GtN/yr",
-                "GtN/yr",
-                "1",
-                "1",
-                "1",
-                "1",
-                "1",
-                "1",
-                "1",
-                "1",
-                "1",
-            ],
+            # Three fluxes followed by nine dimensionless turnover effects.
+            ["GtN/yr"] * 3 + ["1"] * 9,
         )
 
         calc_turnover = self.calc_n_turnover

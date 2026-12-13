@@ -1099,20 +1099,8 @@ class CarbonCycleModel:
                 eff_LU_cSR_s,
             ],
             t_eval,
-            [
-                "GtC/yr",
-                "GtC/yr",
-                "GtC/yr",
-                "1",
-                "1",
-                "1",
-                "1",
-                "1",
-                "1",
-                "1",
-                "1",
-                "1",
-            ],
+            # Three fluxes followed by nine dimensionless turnover effects.
+            ["GtC/yr"] * 3 + ["1"] * 9,
         )
 
         calc_turnover = self.calc_c_turnover
