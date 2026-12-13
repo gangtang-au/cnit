@@ -826,11 +826,11 @@ class EffectTemperatureCalculator:
     """
     Calculator of temperature effects for ecological processes.
 
-    Computes exponential and sigmoid temperature response factors for carbon and
-    nitrogen cycle processes. Temperature effects generally accelerate biological
-    rates (photosynthesis, respiration, decomposition, nitrogen transformations)
-    following temperature-dependent kinetics described by Arrhenius-type or Q10
-    relationships.
+    Warming can accelerate plant respiration, organic matter decomposition
+    and nitrogen transformations. CNit uses process-specific sensitivities
+    to represent how these rates and plant productivity respond to warming.
+    Positive sensitivities increase the corresponding rates, negative
+    sensitivities decrease them, and zero leaves them unchanged.
 
     All temperature effects are computed relative to a reference state (typically
     pre-industrial), using temperature change (dT) rather than absolute temperature.
@@ -859,16 +859,20 @@ class EffectTemperatureCalculator:
     - Q10 = 2.5 → s = 0.0916 K⁻¹ (strong temperature dependence)
     - Q10 = 3.0 → s = 0.1099 K⁻¹ (very strong, e.g., denitrification)
 
-    **NPP Temperature Response: Monotonic vs. Peaked**
+    **Ecological interpretation of the NPP temperature response**
 
-    The NPP temperature effect can represent two different hypotheses:
+    1. **Exponential response** (``method_dT_NPP = 0``). Each degree of
+       warming produces the same proportional change in NPP. A positive
+       sensitivity can represent sustained gains in productivity as warming
+       alleviates cold limitation in boreal or Arctic ecosystems.
 
-    1. **Monotonic increase** (``method_dT_NPP = 0``): Simple exponential response,
-       suitable for temperature-limited ecosystems (e.g., boreal, arctic)
+    2. **Sigmoidal response** (``method_dT_NPP = 1``). The enhancement or
+       suppression of NPP gradually saturates with warming. For example,
+       productivity gains may level off as water or nutrients become limiting.
+       In already warm ecosystems, a negative sensitivity can represent
+       productivity losses associated with heat or water stress.
 
-    2. **Peaked response** (``method_dT_NPP = 1``): Sigmoid with asymptote at 2×,
-       representing thermal optima with reduced productivity at high temperatures
-       (heat stress, drought coupling). Suitable for temperate to tropical systems.
+    Intermediate values of ``method_dT_NPP`` blend the two responses.
     """
 
     sns_NPP2dT: pint.Quantity = field(
@@ -986,10 +990,11 @@ class EffectTemperatureCalculator:
         -------
         eff_dT_NPP : pint.Quantity
             Temperature effect on Net Primary Production [dimensionless].
-            Values > 1 indicate warming enhances NPP; values < 1 indicate suppression.
+            Values above 1 enhance NPP relative to the reference temperature.
+            Values below 1 suppress it, holding other effects constant.
         eff_dT_LPR : pint.Quantity
             Temperature effect on litter production respiration [dimensionless].
-            Typically > 1 for warming as autotrophic respiration increases.
+            With the default zero sensitivity, this factor remains 1.
 
         Notes
         -----
@@ -1008,18 +1013,26 @@ class EffectTemperatureCalculator:
             - :math:`s_{NPP2dT}^{sig} = \\mathrm{sns\\_NPP2dT\\_sig}` (sigmoid sensitivity)
             - :math:`\\Delta T = dT` (temperature change)
 
-        **Interpretation by** :math:`m` **value**:
+        **Interpreting the temperature response**
 
-        - :math:`m = 0`: Pure exponential, monotonic increase with temperature.
-          Suitable for temperature-limited ecosystems (boreal, arctic) where
-          warming consistently enhances productivity.
+        Both factors equal 1 at the reference temperature. The following
+        responses describe the direct effect of warming on NPP with other
+        environmental effects held constant.
 
-        - :math:`m = 1`: Pure sigmoid, approaches asymptote of 2× at high temperatures.
-          Represents systems with thermal optima where extreme warming causes
-          heat stress, drought, or other limitations. Suitable for temperate to
-          tropical ecosystems.
+        - :math:`m = 0`. The exponential factor changes by a constant
+          proportion per degree of warming, as in the Q10 formulation.
+        - :math:`m = 1`. Each additional degree of warming has a smaller
+          absolute effect on NPP. The factor approaches 2 for positive
+          sensitivity and 0 for negative sensitivity.
+        - :math:`0 < m < 1`. The exponential and sigmoidal components have
+          weights :math:`1-m` and :math:`m`, respectively. Opposing
+          sensitivities can represent competing effects of warming, such as
+          relief from cold limitation and increasing heat stress. Their
+          balance determines whether NPP reaches a maximum or minimum
+          within the simulated temperature range.
 
-        - :math:`0 < m < 1`: Weighted blend, allows intermediate behavior.
+        A zero sensitivity fixes its component at 1. With both sensitivities
+        set to zero, temperature has no direct effect on NPP for any blend.
 
         **LPR Temperature Effect (Simple Exponential)**
 
@@ -1096,11 +1109,12 @@ class EffectTemperatureCalculator:
         **Feedback loop**: Warming → Enhanced soil respiration → CO₂ release →
         More warming. Magnitude depends critically on Q10.
 
-        **Example**: For 3 K warming:
+        **Example**: For 3 K warming at fixed soil carbon stock and other effects,
+        the fractional change in soil respiration is :math:`Q_{10}^{3/10} - 1`.
 
-        - Q10 = 1.5 → 16% increase in soil respiration
+        - Q10 = 1.5 → 13% increase in soil respiration
         - Q10 = 2.0 → 23% increase
-        - Q10 = 3.0 → 37% increase
+        - Q10 = 3.0 → 39% increase
 
         This difference propagates to multi-decadal cumulative carbon losses.
 
@@ -1280,9 +1294,14 @@ class EffectTemperatureCalculator:
           (Q10 ~ 2.2-3.3)
         - Produces N2O (potent greenhouse gas) as intermediate
 
-        **Trade-off**: Warming increases both N mineralization (supply) and gaseous
-        losses. Net effect on N availability depends on which process is more
-        sensitive and on soil moisture/oxygen status.
+        **Nitrogen retention under warming**
+
+        Faster mineralization can replenish mineral nitrogen, while greater
+        gaseous losses can reduce nitrogen retention. Soil moisture and oxygen
+        availability can influence this balance in ecosystems. CNit represents
+        the temperature response of gaseous losses through ``sns_nLSgas2dT``,
+        applied to the gaseous fraction (``frc_nLSgas``) of mineral nitrogen
+        losses. The remaining fraction (leaching) has no direct temperature response.
         """
         return (
             np.exp(dT * self.sns_nLP2dT),
