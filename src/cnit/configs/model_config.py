@@ -1367,7 +1367,7 @@ class CarbonNitrogenCycleModelConfig:
                     f"{', '.join(available)}"
                 )
 
-            values = {}
+            params = {}
             seen_parameters = set()
             for row in reader:
                 name = (row.get("parameter") or "").strip()
@@ -1395,11 +1395,11 @@ class CarbonNitrogenCycleModelConfig:
                 if unit.lower() == "dimensionless":
                     unit = "1"
                 try:
-                    values[name] = Q(float(raw_value), unit)
+                    params[name] = Q(float(raw_value), unit)
                 except (TypeError, ValueError, pint.errors.PintError) as exc:
                     raise ValueError(
                         f"Invalid value for parameter {name!r} and model "
                         f"{model_name!r}: {raw_value!r} {unit}"
                     ) from exc
 
-        return cls.from_dict(values)
+        return cls(**params)
