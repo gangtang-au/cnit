@@ -1250,7 +1250,8 @@ class CarbonNitrogenCycleModelConfig:
             if fractions[first] + fractions[second] > 1 + 1e-12:
                 raise ValueError(f"{first} + {second} must not exceed 1.")
 
-        time_names = (
+        positive_parameters = (
+            "NPP0",
             "tau_rgr",
             "tau_CplsP",
             "tau_CplsL",
@@ -1259,16 +1260,6 @@ class CarbonNitrogenCycleModelConfig:
             "tau_NplsL",
             "tau_NplsS",
             "tau_NplsM",
-        )
-        for name in time_names:
-            value = float(getattr(self, name).to("yr").m)
-            if value <= 0:
-                raise ValueError(f"{name} must be a positive finite duration in years.")
-
-        if self.NPP0.to("GtC/yr").m <= 0:
-            raise ValueError("NPP0 must be finite and positive.")
-
-        pool_names = (
             "CplsP0",
             "CplsL0",
             "CplsS0",
@@ -1277,11 +1268,9 @@ class CarbonNitrogenCycleModelConfig:
             "NplsS0",
             "NplsM0",
         )
-        for name in pool_names:
-            unit = "GtC" if name.startswith("C") else "GtN"
-            value = float(getattr(self, name).to(unit).m)
-            if value <= 0:
-                raise ValueError(f"{name} must be finite and positive.")
+        for name in positive_parameters:
+            if float(getattr(self, name).m) <= 0:
+                raise ValueError(f"{name} must be positive.")
 
     @classmethod
     def from_dict(cls, params: dict) -> "CarbonNitrogenCycleModelConfig":
