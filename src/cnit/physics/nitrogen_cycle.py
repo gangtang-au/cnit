@@ -629,11 +629,24 @@ class NitrogenTurnoverCalculator:
         dynamics at baseline conditions, with multiplicative effects from environmental
         factors.
         """
-        return {
-            "NflxLP": NplsP / self.tau_NplsP * eff_dT_nLP * eff_N_nLP * eff_LU_nLP,
-            "NflxLD": NplsL / self.tau_NplsL * eff_dT_nLD * eff_N_nLD * eff_LU_nLD,
-            "NflxSR": NplsS / self.tau_NplsS * eff_dT_nSR * eff_N_nSR * eff_LU_nSR,
-        }
+        result = self.calculate_nLPLDSR_numeric(
+            NplsP_GtN=NplsP.to("GtN").m,
+            NplsL_GtN=NplsL.to("GtN").m,
+            NplsS_GtN=NplsS.to("GtN").m,
+            tau_NplsP_yr=self.tau_NplsP.to("yr").m,
+            tau_NplsL_yr=self.tau_NplsL.to("yr").m,
+            tau_NplsS_yr=self.tau_NplsS.to("yr").m,
+            eff_dT_nLP=eff_dT_nLP.to("1").m,
+            eff_dT_nLD=eff_dT_nLD.to("1").m,
+            eff_dT_nSR=eff_dT_nSR.to("1").m,
+            eff_N_nLP=eff_N_nLP.to("1").m,
+            eff_N_nLD=eff_N_nLD.to("1").m,
+            eff_N_nSR=eff_N_nSR.to("1").m,
+            eff_LU_nLP=eff_LU_nLP.to("1").m,
+            eff_LU_nLD=eff_LU_nLD.to("1").m,
+            eff_LU_nSR=eff_LU_nSR.to("1").m,
+        )
+        return {key: Q(v, "GtN/yr") for key, v in result.items()}
 
     def calculate_nLPLDSR_numeric(
         self,
@@ -653,12 +666,10 @@ class NitrogenTurnoverCalculator:
         eff_LU_nLD: float,
         eff_LU_nSR: float,
     ) -> Dict[str, float]:
-        """Numeric counterpart of :meth:`calculate_nLPLDSR` for ODE integration.
+        """Compute turnover fluxes for scalar or array inputs without Pint.
 
-        This applies the same organic-pool turnover equations as
-        :meth:`calculate_nLPLDSR`, using plain numeric values to avoid Pint overhead
-        in the solver callback. Pool values represent GtN, turnover times represent
-        years, and effects are dimensionless. Returned fluxes represent GtN/yr.
+        Use GtN for stocks, years for turnover times and GtN/yr for fluxes.
+        Effects and allocation fractions are dimensionless.
         """
         return {
             "NflxLP": NplsP_GtN / tau_NplsP_yr * eff_dT_nLP * eff_N_nLP * eff_LU_nLP,
@@ -956,34 +967,23 @@ class NitrogenCycleCalculator:
         is taken up by plants, then enters litter through turnover, and subsequently
         enters soil through decomposition over that model timestep.
         """
-        # Calculate plant uptake partitioning
-        NflxPU2P = NflxPU * self.frc_PU2P
-        NflxPU2L = NflxPU * self.frc_PU2L
-        NflxPU2S = NflxPU - NflxPU2P - NflxPU2L
-
-        # Calculate biological nitrogen fixation partitioning
-        NflxBNF2P = NflxBNF * self.frc_BNF2P
-        NflxBNF2L = NflxBNF * self.frc_BNF2L
-        NflxBNF2S = NflxBNF - NflxBNF2P - NflxBNF2L
-
-        # Calculate grazing uptake partitioning
-        NflxLUgrs2P = NflxLUgrs * self.frc_nLUgrs2P
-        NflxLUgrs2L = NflxLUgrs * self.frc_nLUgrs2L
-        NflxLUgrs2S = NflxLUgrs - NflxLUgrs2P - NflxLUgrs2L
-
-        # Calculate litter production partitioning
-        NflxLP2L = NflxLP * self.frc_nLP2L
-        NflxLP2S = NflxLP - NflxLP2L
-
-        # Calculate litter decomposition and mineralization
-        NflxLD2S = NflxLD * self.frc_nLD2S
-
-        # Calculate changes in nitrogen pools
-        dNplsP_dt = NflxBNF2P + NflxPU2P - NflxLP - NflxLUgrs2P
-        dNplsL_dt = NflxBNF2L + NflxPU2L + NflxLP2L - NflxLD - NflxLUgrs2L
-        dNplsS_dt = NflxBNF2S + NflxPU2S + NflxLP2S + NflxLD2S - NflxSR - NflxLUgrs2S
-
-        return [dNplsP_dt, dNplsL_dt, dNplsS_dt]
+        result = self.calculate_dNplsPLS_dt_numeric(
+            NflxPU_GtN_yr=NflxPU.to("GtN/yr").m,
+            NflxBNF_GtN_yr=NflxBNF.to("GtN/yr").m,
+            NflxLP_GtN_yr=NflxLP.to("GtN/yr").m,
+            NflxLD_GtN_yr=NflxLD.to("GtN/yr").m,
+            NflxSR_GtN_yr=NflxSR.to("GtN/yr").m,
+            NflxLUgrs_GtN_yr=NflxLUgrs.to("GtN/yr").m,
+            frc_PU2P=self.frc_PU2P.to("1").m,
+            frc_PU2L=self.frc_PU2L.to("1").m,
+            frc_BNF2P=self.frc_BNF2P.to("1").m,
+            frc_BNF2L=self.frc_BNF2L.to("1").m,
+            frc_nLP2L=self.frc_nLP2L.to("1").m,
+            frc_nLD2S=self.frc_nLD2S.to("1").m,
+            frc_nLUgrs2P=self.frc_nLUgrs2P.to("1").m,
+            frc_nLUgrs2L=self.frc_nLUgrs2L.to("1").m,
+        )
+        return [Q(v, "GtN/yr") for v in result]
 
     def calculate_dNplsPLS_dt_numeric(
         self,
@@ -1002,13 +1002,10 @@ class NitrogenCycleCalculator:
         frc_nLUgrs2P: float,
         frc_nLUgrs2L: float,
     ) -> np.ndarray:
-        """Numeric counterpart of :meth:`calculate_dNplsPLS_dt` for ODE integration.
+        """Compute pool balances for scalar or array inputs without Pint.
 
-        This applies the same organic-pool balance equations as
-        :meth:`calculate_dNplsPLS_dt`, using plain numeric values to avoid Pint
-        overhead in the solver callback. Fluxes represent GtN/yr and allocation
-        fractions are dimensionless. The returned array contains numeric derivatives
-        representing GtN/yr.
+        Use GtN for stocks, years for turnover times and GtN/yr for fluxes.
+        Effects and allocation fractions are dimensionless.
         """
         NflxPU2P = NflxPU_GtN_yr * frc_PU2P
         NflxPU2L = NflxPU_GtN_yr * frc_PU2L

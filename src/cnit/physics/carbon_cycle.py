@@ -285,11 +285,24 @@ class CarbonTurnoverCalculator:
         dynamics at baseline conditions, with multiplicative effects from environmental
         factors.
         """
-        return {
-            "CflxLP": CplsP / self.tau_CplsP * eff_dT_cLP * eff_N_cLP * eff_LU_cLP,
-            "CflxLD": CplsL / self.tau_CplsL * eff_dT_cLD * eff_N_cLD * eff_LU_cLD,
-            "CflxSR": CplsS / self.tau_CplsS * eff_dT_cSR * eff_N_cSR * eff_LU_cSR,
-        }
+        result = self.calculate_numeric(
+            CplsP_GtC=CplsP.to("GtC").m,
+            CplsL_GtC=CplsL.to("GtC").m,
+            CplsS_GtC=CplsS.to("GtC").m,
+            tau_CplsP_yr=self.tau_CplsP.to("yr").m,
+            tau_CplsL_yr=self.tau_CplsL.to("yr").m,
+            tau_CplsS_yr=self.tau_CplsS.to("yr").m,
+            eff_dT_cLP=eff_dT_cLP.to("1").m,
+            eff_dT_cLD=eff_dT_cLD.to("1").m,
+            eff_dT_cSR=eff_dT_cSR.to("1").m,
+            eff_N_cLP=eff_N_cLP.to("1").m,
+            eff_N_cLD=eff_N_cLD.to("1").m,
+            eff_N_cSR=eff_N_cSR.to("1").m,
+            eff_LU_cLP=eff_LU_cLP.to("1").m,
+            eff_LU_cLD=eff_LU_cLD.to("1").m,
+            eff_LU_cSR=eff_LU_cSR.to("1").m,
+        )
+        return {key: Q(v, "GtC/yr") for key, v in result.items()}
 
     def calculate_numeric(
         self,
@@ -309,12 +322,10 @@ class CarbonTurnoverCalculator:
         eff_LU_cLD: float,
         eff_LU_cSR: float,
     ) -> Dict[str, float]:
-        """Numeric counterpart of :meth:`calculate` for ODE integration.
+        """Compute turnover fluxes for scalar or array inputs without Pint.
 
-        This applies the same turnover equations as :meth:`calculate`, using plain
-        numeric values to avoid Pint overhead in the solver callback. Pool values
-        represent GtC, turnover times represent years, and effects are dimensionless.
-        Returned numeric fluxes represent GtC/yr.
+        Use GtC for stocks, years for turnover times and GtC/yr for fluxes.
+        Effects and allocation fractions are dimensionless.
         """
         return {
             "CflxLP": CplsP_GtC / tau_CplsP_yr * eff_dT_cLP * eff_N_cLP * eff_LU_cLP,
@@ -510,29 +521,21 @@ class CarbonCycleCalculator:
         turnover, and subsequently enters soil through decomposition over that model
         timestep.
         """
-        # Calculate NPP fractions to each pool
-        CflxNPP2P = CflxNPP * self.frc_NPP2P
-        CflxNPP2L = CflxNPP * self.frc_NPP2L
-        CflxNPP2S = CflxNPP - CflxNPP2P - CflxNPP2L
-
-        # Calculate land use emissions fractions to each pool
-        CflxLUgrs2P = CflxLUgrs * self.frc_cLUgrs2P
-        CflxLUgrs2L = CflxLUgrs * self.frc_cLUgrs2L
-        CflxLUgrs2S = CflxLUgrs - CflxLUgrs2P - CflxLUgrs2L
-
-        # Calculate litter production fractions
-        CflxLP2L = CflxLP * self.frc_cLP2L
-        CflxLP2S = CflxLP - CflxLP2L
-
-        # Calculate litter decomposition fractions
-        CflxLD2S = CflxLD * self.frc_cLD2S
-
-        # Calculate pool size changes
-        dCplsP_dt = CflxNPP2P - CflxLPR - CflxLP - CflxLUgrs2P
-        dCplsL_dt = CflxNPP2L + CflxLP2L - CflxLD - CflxLUgrs2L
-        dCplsS_dt = CflxNPP2S + CflxLP2S + CflxLD2S - CflxSR - CflxLUgrs2S
-
-        return [dCplsP_dt, dCplsL_dt, dCplsS_dt]
+        result = self.calculate_dCpls_dt_numeric(
+            CflxNPP_GtC_yr=CflxNPP.to("GtC/yr").m,
+            CflxLPR_GtC_yr=CflxLPR.to("GtC/yr").m,
+            CflxLP_GtC_yr=CflxLP.to("GtC/yr").m,
+            CflxLD_GtC_yr=CflxLD.to("GtC/yr").m,
+            CflxSR_GtC_yr=CflxSR.to("GtC/yr").m,
+            CflxLUgrs_GtC_yr=CflxLUgrs.to("GtC/yr").m,
+            frc_NPP2P=self.frc_NPP2P.to("1").m,
+            frc_NPP2L=self.frc_NPP2L.to("1").m,
+            frc_cLP2L=self.frc_cLP2L.to("1").m,
+            frc_cLD2S=self.frc_cLD2S.to("1").m,
+            frc_cLUgrs2P=self.frc_cLUgrs2P.to("1").m,
+            frc_cLUgrs2L=self.frc_cLUgrs2L.to("1").m,
+        )
+        return [Q(v, "GtC/yr") for v in result]
 
     def calculate_dCpls_dt_numeric(
         self,
@@ -549,12 +552,10 @@ class CarbonCycleCalculator:
         frc_cLUgrs2P: float,
         frc_cLUgrs2L: float,
     ) -> np.ndarray:
-        """Numeric counterpart of :meth:`calculate_dCpls_dt` for ODE integration.
+        """Compute pool balances for scalar or array inputs without Pint.
 
-        This applies the same pool-balance equations as :meth:`calculate_dCpls_dt`,
-        using plain numeric values to avoid Pint overhead in the solver callback.
-        Fluxes represent GtC/yr and allocation fractions are dimensionless. The
-        returned array contains numeric derivatives representing GtC/yr.
+        Use GtC for stocks, years for turnover times and GtC/yr for fluxes.
+        Effects and allocation fractions are dimensionless.
         """
         CflxNPP2P = CflxNPP_GtC_yr * frc_NPP2P
         CflxNPP2L = CflxNPP_GtC_yr * frc_NPP2L
