@@ -25,8 +25,6 @@ import pint
 
 from ..utils.units import check_units, Q
 
-one = Q(1, "1")
-
 
 @define
 class EffectLanduseCalculator:
@@ -1472,8 +1470,9 @@ class EffectCarbonNitrogenCouplingCalculator:
               1 & \\text{if } \\mathrm{switch\\_N} = 0
            \\end{cases}
         """
-        # Apply nitrogen limitation effect on NPP only when nitrogen switch is on
-        return np.where(switch_N != 0, np.exp(-self.sns_NPP2PUdef * NflxPUdef), one)
+        if switch_N == 0:
+            return Q(np.broadcast_to(1.0, np.shape(NflxPUdef.m)), "1")
+        return np.exp(-self.sns_NPP2PUdef * NflxPUdef)
 
     def calculate_eff_N_cLPLDSR(
         self,
@@ -1511,11 +1510,13 @@ class EffectCarbonNitrogenCouplingCalculator:
               1 & \\text{if } \\mathrm{switch\\_N} = 0
            \\end{cases}
         """
-        # Apply nitrogen effects on carbon processes only when nitrogen switch is on
+        if switch_N == 0:
+            neutral = Q(np.broadcast_to(1.0, np.shape(NflxPUdef.m)), "1")
+            return neutral, neutral, neutral
         return (
-            np.where(switch_N != 0, np.exp(self.sns_cLP2PUdef * NflxPUdef), one),
-            np.where(switch_N != 0, np.exp(self.sns_cLD2PUdef * NflxPUdef), one),
-            np.where(switch_N != 0, np.exp(self.sns_cSR2PUdef * NflxPUdef), one),
+            np.exp(self.sns_cLP2PUdef * NflxPUdef),
+            np.exp(self.sns_cLD2PUdef * NflxPUdef),
+            np.exp(self.sns_cSR2PUdef * NflxPUdef),
         )
 
     def calculate_eff_C_PUBNF(

@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 
 from cnit.configs.model_config import CarbonNitrogenCycleModelConfig
 from cnit.physics.carbon_nitrogen_cycle import CarbonNitrogenCycleModel
@@ -56,3 +57,44 @@ def test_equilibrium_initialization_keeps_carbon_and_nitrogen_pools_stable():
     for pool in ("CplsP", "CplsL", "CplsS", "NplsP", "NplsL", "NplsS", "NplsM"):
         values = result[pool].values
         np.testing.assert_allclose(values, values[0], rtol=1e-5, atol=1e-7)
+
+
+@pytest.mark.parametrize("effect", [0.0, np.nan])
+def test_inverse_litter_turnover_preserves_zero_and_nan(effect):
+    model = CarbonNitrogenCycleModel.from_config(CarbonNitrogenCycleModelConfig())
+    one = Q(1, "1")
+    litter_effect = Q(effect, "1")
+    carbon = model.inverse_carbon_turnover(
+        CflxNPP=Q(50, "GtC/yr"),
+        CflxLPR=Q(0, "GtC/yr"),
+        CflxLUgrs=Q(0, "GtC/yr"),
+        eff_dT_cLP=one,
+        eff_dT_cLD=litter_effect,
+        eff_dT_cSR=one,
+        eff_N_cLP=one,
+        eff_N_cLD=one,
+        eff_N_cSR=one,
+        eff_LU_cLP=one,
+        eff_LU_cLD=one,
+        eff_LU_cSR=one,
+    )
+    nitrogen = model.inverse_nitrogen_turnover(
+        NflxPU=Q(1, "GtN/yr"),
+        NflxBNF=Q(0.1, "GtN/yr"),
+        NflxAD=Q(0.2, "GtN/yr"),
+        NflxFT=Q(0, "GtN/yr"),
+        NflxLUgrs=Q(0, "GtN/yr"),
+        NflxLUmin=Q(0, "GtN/yr"),
+        eff_dT_nLP=one,
+        eff_dT_nLD=litter_effect,
+        eff_dT_nSR=one,
+        eff_dT_nLSgas=one,
+        eff_N_nLP=one,
+        eff_N_nLD=one,
+        eff_N_nSR=one,
+        eff_LU_nLP=one,
+        eff_LU_nLD=one,
+        eff_LU_nSR=one,
+    )
+    np.testing.assert_equal(carbon["tau_CplsL_inverse"].to("yr").m, effect)
+    np.testing.assert_equal(nitrogen["tau_NplsL_inverse"].to("yr").m, effect)

@@ -35,7 +35,6 @@ from ..utils.units import Q
 from ..utils.data_utils import make_dataset_from_var_dict
 
 one = Q(1, "1")
-tau_fallback = Q(99.99, "yr")  # if the computed turnover time is 0, NaN, or invalid
 
 
 @define
@@ -884,8 +883,11 @@ class CarbonNitrogenCycleModel:
         else:
             CflxNPP = CflxNPPpot
             CflxLPR = CflxLPRpot
+            # Calibration reads these keys even in carbon-only runs. Broadcast
+            # one read-only NaN instead of allocating six time series.
+            inactive = Q(np.broadcast_to(np.nan, np.shape(NflxAD.m)), NflxAD.units)
             NflxPUBNF_s = {
-                key: NflxAD * np.nan
+                key: inactive
                 for key in [
                     "NflxPU",
                     "NflxBNF",
@@ -1024,11 +1026,16 @@ class CarbonNitrogenCycleModel:
             NflxFT=NflxFT_s[0],
         )
 
-        NflxLU_s = self.calc_lu.calculate_NflxLU_series(
-            NemsLUnet_s=NemsLUnet_s[:1],
-            NemsLUgrs_s=NemsLUgrs_s[:1],
-            NemsLUmin_s=NemsLUmin_s[:1],
-        )
+        if self.switch_N != 0:
+            NflxLU_s = self.calc_lu.calculate_NflxLU_series(
+                NemsLUnet_s=NemsLUnet_s[:1],
+                NemsLUgrs_s=NemsLUgrs_s[:1],
+                NemsLUmin_s=NemsLUmin_s[:1],
+            )
+            NflxLUgrs = NflxLU_s["NflxLUgrs"][0]
+            NflxLUmin = NflxLU_s["NflxLUmin"][0]
+        else:
+            NflxLUgrs = NflxLUmin = Q(np.nan, "GtN/yr")
 
         return self.calculate_eqm0(
             dT=dT_s[0],
@@ -1041,8 +1048,8 @@ class CarbonNitrogenCycleModel:
             NflxBNF=CflxNPPLPR_NflxPUBNF["NflxBNF"],
             NflxAD=NflxAD_s[0],
             NflxFT=NflxFT_s[0],
-            NflxLUgrs=NflxLU_s["NflxLUgrs"][0],
-            NflxLUmin=NflxLU_s["NflxLUmin"][0],
+            NflxLUgrs=NflxLUgrs,
+            NflxLUmin=NflxLUmin,
         )
 
     def calculate_eqm0(
@@ -1389,13 +1396,6 @@ class CarbonNitrogenCycleModel:
         tau_CplsL_inverse = CplsL / CflxLD_inverse * eff_dT_cLD * eff_N_cLD * eff_LU_cLD
         tau_CplsS_inverse = CplsS / CflxSR_inverse * eff_dT_cSR * eff_N_cSR * eff_LU_cSR
 
-        # Handle edge case for litter pool
-        tau_CplsL_inverse = (
-            tau_fallback
-            if not tau_CplsL_inverse or np.isnan(tau_CplsL_inverse)
-            else tau_CplsL_inverse
-        )
-
         # Return dictionary of equilibrium values
         return {
             "CflxLP_inverse": CflxLP_inverse,
@@ -1570,13 +1570,6 @@ class CarbonNitrogenCycleModel:
         frc_nLSgas = self.mdl_n_cycle.calc_n_turnover.frc_nLSgas
         tau_NplsM_inverse = (
             NplsM / NflxLS_inverse * (frc_nLSgas * eff_dT_nLSgas + (1 - frc_nLSgas))
-        )
-
-        # Handle edge case for litter pool
-        tau_NplsL_inverse = (
-            tau_fallback
-            if not tau_NplsL_inverse or np.isnan(tau_NplsL_inverse)
-            else tau_NplsL_inverse
         )
 
         return {

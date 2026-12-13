@@ -1963,41 +1963,7 @@ class NitrogenCycleModel:
                 frc_nLSgas * eff_dT_nLSgas_s.to("1").m + (1.0 - frc_nLSgas)
             )
 
-            # Initialise mineral N pool [GtN]
-            NplsM = np.empty(len(t_eval), dtype=float)
-            NplsM[0] = self.NplsM0.to("GtN").m
-
-            # Analytical integration over each time interval
-            for k in range(len(t_eval) - 1):
-                dt = t_eval[k + 1] - t_eval[k]
-
-                # Harmonic mean of effective turnover times [yr]
-                tau_eff = 2.0 / (1.0 / tau_NplsM_eff[k] + 1.0 / tau_NplsM_eff[k + 1])
-
-                # Fraction of mineral N remaining after turnover
-                decay = dt / tau_eff
-                survival = np.exp(-decay)
-
-                # Integrating-factor coefficients for constant and linear inflow
-                if decay > 1e-4:
-                    coeff_constant = tau_eff * (1.0 - survival)
-                    coeff_linear = tau_eff * (dt - coeff_constant)
-                else:
-                    # Taylor expansions for small decay
-                    coeff_constant = dt * (1.0 - 0.5 * decay)
-                    coeff_linear = 0.5 * dt**2 * (1.0 - decay / 3.0)
-
-                # Linear interpolation of net inflow
-                inflow_start = net_inflow[k]
-                inflow_slope = (net_inflow[k + 1] - inflow_start) / dt
-
-                # Analytical update of mineral N pool
-                NplsM[k + 1] = (
-                    NplsM[k] * survival
-                    + inflow_start * coeff_constant
-                    + inflow_slope * coeff_linear
-                )
-
+            NplsM = self._solve_mineral_nitrogen(t_eval, net_inflow, tau_NplsM_eff)
             res_NplsM = {"NplsM": Q(NplsM, "GtN")}
 
         else:
@@ -2025,3 +1991,51 @@ class NitrogenCycleModel:
             eff_LU_nLD_s=eff_LU_nLD_s,
             eff_LU_nSR_s=eff_LU_nSR_s,
         )
+
+    def _solve_mineral_nitrogen(
+        self,
+        t_eval: np.ndarray,
+        net_inflow: np.ndarray,
+        tau_NplsM_eff: np.ndarray,
+    ) -> np.ndarray:
+        """Return mineral nitrogen stocks [GtN] at the requested times [yr].
+
+        Each interval uses linearly varying net inflow [GtN/yr] and the
+        harmonic mean of its endpoint turnover times [yr].
+        """
+        # Initialise mineral N pool [GtN]
+        NplsM = np.empty(len(t_eval), dtype=float)
+        NplsM[0] = self.NplsM0.to("GtN").m
+
+        # Analytical integration over each time interval
+        for k in range(len(t_eval) - 1):
+            dt = t_eval[k + 1] - t_eval[k]
+
+            # Harmonic mean of effective turnover times [yr]
+            tau_eff = 2.0 / (1.0 / tau_NplsM_eff[k] + 1.0 / tau_NplsM_eff[k + 1])
+
+            # Fraction of mineral N remaining after turnover
+            decay = dt / tau_eff
+            survival = np.exp(-decay)
+
+            # Integrating-factor coefficients for constant and linear inflow
+            if decay > 1e-4:
+                coeff_constant = tau_eff * (1.0 - survival)
+                coeff_linear = tau_eff * (dt - coeff_constant)
+            else:
+                # Taylor expansions for small decay
+                coeff_constant = dt * (1.0 - 0.5 * decay)
+                coeff_linear = 0.5 * dt**2 * (1.0 - decay / 3.0)
+
+            # Linear interpolation of net inflow
+            inflow_start = net_inflow[k]
+            inflow_slope = (net_inflow[k + 1] - inflow_start) / dt
+
+            # Analytical update of mineral N pool
+            NplsM[k + 1] = (
+                NplsM[k] * survival
+                + inflow_start * coeff_constant
+                + inflow_slope * coeff_linear
+            )
+
+        return NplsM

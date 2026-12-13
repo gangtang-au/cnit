@@ -120,3 +120,28 @@ def test_configs_require_scalar_binary_nitrogen_switch(value):
         CarbonNitrogenCycleModelConfig(switch_N=switch)
     with pytest.raises(ValueError, match="switch_N must be 0 or 1"):
         _experiment("invalid", value)
+
+
+@pytest.mark.parametrize("deficit", [np.nan, [np.nan, np.nan]])
+def test_disabled_effects_are_neutral_without_exponentials(deficit):
+    model = CarbonNitrogenCycleModel.from_config(CarbonNitrogenCycleModelConfig())
+    inputs = Q(deficit, "GtN/yr"), Q(0, "1")
+    with patch("cnit.physics.effects.np.exp", side_effect=AssertionError):
+        npp = model.calc_eff_CN.calculate_eff_N_NPP(*inputs)
+        turnover = model.calc_eff_CN.calculate_eff_N_cLPLDSR(*inputs)
+    for effect in (npp, *turnover):
+        np.testing.assert_array_equal(effect.to("1").m, np.ones(np.shape(deficit)))
+
+
+def test_carbon_only_equilibrium_skips_nitrogen_land_use():
+    model = CarbonNitrogenCycleModel.from_config(
+        CarbonNitrogenCycleModelConfig(switch_N=Q(0, "1"))
+    )
+    inputs = _experiment("off", 0).to_input_dict()
+    inputs.pop("time_axis")
+    with patch.object(
+        type(model.calc_lu), "calculate_NflxLU_series", side_effect=AssertionError
+    ):
+        equilibrium = model.calculate_mdl_eqm0(**inputs)
+    assert np.isfinite(equilibrium["tau_CplsP_inverse"].m)
+    assert "tau_NplsP_inverse" not in equilibrium
