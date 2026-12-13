@@ -27,3 +27,16 @@ def check_binary_switches(
             )
 
     return validate
+
+
+def check_blend_method(upper: int) -> Callable[[Any, Any, Any], None]:
+    """Validate a dimensionless scalar selecting or blending response functions."""
+
+    def validate(instance, attribute, value):
+        method = value.to("1").m
+        if np.ndim(method) != 0 or not 0 <= method <= upper:
+            raise ValueError(
+                f"{attribute.name} must be a scalar between 0 and {upper} inclusive."
+            )
+
+    return validate

@@ -217,6 +217,7 @@ from attrs import define, field
 import numpy as np
 import pint
 
+from ..utils.switches import check_binary_switches
 from ..utils.units import check_units, Q
 
 
@@ -264,7 +265,7 @@ class LanduseCalculator:
 
     method_cLU: pint.Quantity = field(
         default=Q(0, "1"),
-        validator=check_units("1"),
+        validator=[check_units("1"), check_binary_switches()],
     )
     """Carbon land use flux calculation method [dimensionless].
 
@@ -278,7 +279,7 @@ class LanduseCalculator:
 
     method_nLU: pint.Quantity = field(
         default=Q(1, "1"),
-        validator=check_units("1"),
+        validator=[check_units("1"), check_binary_switches()],
     )
     """Nitrogen land use flux calculation method [dimensionless].
 
@@ -644,7 +645,7 @@ class LanduseCalculator:
                     tau_rgr,
                     frc_afst_decay,
                 )
-            elif method_value == 1:
+            else:
                 # Method 1: Use gross flux as input (e.g., fCharvest emissions)
                 # When using gross flux directly, we need to copy the input values first
                 self._calculate_from_gross_flux(
@@ -658,10 +659,6 @@ class LanduseCalculator:
                     frc_rgr,
                     tau_rgr,
                     frc_afst_decay,
-                )
-            else:
-                raise ValueError(
-                    f"Invalid method_calc value: {method_value}. Must be 0 or 1."
                 )
 
         # Integrate each piecewise-constant flux rate over its interval.

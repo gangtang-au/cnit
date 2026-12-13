@@ -23,6 +23,7 @@ from attrs import define, field
 import numpy as np
 import pint
 
+from ..utils.switches import check_blend_method
 from ..utils.units import check_units, Q
 
 
@@ -643,10 +644,9 @@ class EffectCO2Calculator:
 
     method_CO2_NPP: pint.Quantity = field(
         default=Q(0, "1"),
-        validator=check_units("1"),
+        validator=[check_units("1"), check_blend_method(2)],
     )
-    """CO₂ effect factor calculation method (value from 0 to 2),
-    otherwise eff_CO2 is set equal to 1.
+    """CO₂ effect factor calculation method (0 to 2 inclusive).
     """
 
     def calculate_eff_CO2_NPP(
@@ -761,8 +761,7 @@ class EffectCO2Calculator:
               (1-m) \\times \\epsilon^{log}_{CO_2} + m \\times \\epsilon^{rect}_{CO_2}
               & 0 \\le m \\le 1 \\\\
               (2-m) \\times \\epsilon^{rect}_{CO_2} + (m-1) \\times \\epsilon^{sig}_{CO_2}
-              & 1 < m \\le 2 \\\\
-              1 & \\text{otherwise}
+              & 1 < m \\le 2
            \\end{cases}
 
         where :math:`m = \\mathrm{method\\_CO2\\_NPP}`.
@@ -772,10 +771,24 @@ class EffectCO2Calculator:
         - Allows exploration of uncertainty in CO₂ response shape
         - Smooth transitions between formulations (no discontinuities)
         - Can be calibrated against observations or expert judgment
-        - Value outside [0,2] disables CO₂ fertilization entirely
         """
-        # calculate the logarithmic form CO2 effect factors
-        eff_CO2_log = 1 + self.sns_CO2_log * np.log(CO2 / self.CO2ref)
+        method = self.method_CO2_NPP
+
+        if method < 1:
+            # calculate the logarithmic form CO2 effect factors
+            eff_CO2_log = 1 + self.sns_CO2_log * np.log(CO2 / self.CO2ref)
+            if method == 0:
+                return eff_CO2_log
+
+        if method > 1:
+            # calculate the sigmoid form (ALEX) CO2 effect factors
+            eff_CO2_sig = self.eff_CO2_sig_max / (
+                1
+                + (self.eff_CO2_sig_max - 1)
+                * np.exp(-self.sns_CO2_sig * (CO2 / self.CO2ref - 1))
+            )
+            if method == 2:
+                return eff_CO2_sig
 
         # calculate the rectangular hyperbolic form (GIFFORD) CO2 effect factors
         CO2_680 = Q(680, "ppm")
@@ -790,25 +803,15 @@ class EffectCO2Calculator:
             1 / (CO2 - self.CO2b) + s_CO2_rect
         )
 
-        # calculate the sigmoid form (ALEX) CO2 effect factors
-        eff_CO2_sig = self.eff_CO2_sig_max / (
-            1
-            + (self.eff_CO2_sig_max - 1)
-            * np.exp(-self.sns_CO2_sig * (CO2 / self.CO2ref - 1))
-        )
+        if method == 1:
+            return eff_CO2_rect
 
         # calculate the effective effect factor (linear combination of different
         # forms, default value = 1)
-        if 0 <= self.method_CO2_NPP <= 1:
-            eff_CO2_NPP = (
-                1 - self.method_CO2_NPP
-            ) * eff_CO2_log + self.method_CO2_NPP * eff_CO2_rect
-        elif 1 < self.method_CO2_NPP <= 2:
-            eff_CO2_NPP = (2 - self.method_CO2_NPP) * eff_CO2_rect + (
-                self.method_CO2_NPP - 1
-            ) * eff_CO2_sig
+        if 0 <= method <= 1:
+            eff_CO2_NPP = (1 - method) * eff_CO2_log + method * eff_CO2_rect
         else:
-            eff_CO2_NPP = 1
+            eff_CO2_NPP = (2 - method) * eff_CO2_rect + (method - 1) * eff_CO2_sig
 
         return eff_CO2_NPP
 
@@ -879,7 +882,7 @@ class EffectTemperatureCalculator:
 
     method_dT_NPP: pint.Quantity = field(
         default=Q(0, "1"),
-        validator=check_units("1"),
+        validator=[check_units("1"), check_blend_method(1)],
     )
     """Blending parameter between exponential (0) and sigmoid (1) NPP responses
     [dimensionless]

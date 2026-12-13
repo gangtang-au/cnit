@@ -333,3 +333,21 @@ def test_finite_signed_sensitivities_and_zero_fluxes_remain_valid():
     )
     assert config.sns_NPP2dT == Q(-0.1, "1/K")
     assert config.NPP0 == Q(0, "GtC/yr")
+
+
+@pytest.mark.parametrize(
+    "name, calculator, valid, invalid",
+    [
+        ("method_CO2_NPP", EffectCO2Calculator, [0, 0.5, 1, 1.5, 2], [-0.1, 2.1]),
+        ("method_dT_NPP", EffectTemperatureCalculator, [0, 0.5, 1], [-0.1, 1.1]),
+        ("method_cLU", LanduseCalculator, [0, 1], [-1, 0.5, 2]),
+        ("method_nLU", LanduseCalculator, [0, 1], [-1, 0.5, 2]),
+    ],
+)
+def test_method_selection_validation(name, calculator, valid, invalid):
+    for cls in (CarbonNitrogenCycleModelConfig, calculator):
+        for value in valid:
+            cls(**{name: Q(value, "1")})
+        for value in [*invalid, np.nan, [1]]:
+            with pytest.raises(ValueError, match=name):
+                cls(**{name: Q(value, "1")})

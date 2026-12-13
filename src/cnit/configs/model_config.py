@@ -12,7 +12,7 @@ import numpy as np
 import pint
 
 from ..utils.units import Q, check_units
-from ..utils.switches import check_binary_switches
+from ..utils.switches import check_binary_switches, check_blend_method
 
 
 @define
@@ -140,8 +140,8 @@ class CarbonNitrogenCycleModelConfig:
        * - ``method_CO2_NPP``
          - 0
          - dimensionless
-         - Selects or blends the logarithmic, rectangular-hyperbolic, and sigmoid CO₂ responses;
-           values outside 0–2 give an effect factor of 1.
+         - Selects or blends the logarithmic, rectangular-hyperbolic, and sigmoid CO₂ responses
+           for values from 0 to 2 inclusive.
 
     .. list-table:: Temperature response parameters
        :class: config-table
@@ -612,7 +612,9 @@ class CarbonNitrogenCycleModelConfig:
     Regrowth is distributed as a constant flux over this period.
     """
 
-    method_cLU: pint.Quantity = field(default=Q(0, "1"), validator=check_units("1"))
+    method_cLU: pint.Quantity = field(
+        default=Q(0, "1"), validator=[check_units("1"), check_binary_switches()]
+    )
     """Carbon land use flux calculation method [dimensionless].
 
     Selects the input data type and calculation approach:
@@ -623,7 +625,9 @@ class CarbonNitrogenCycleModelConfig:
       data where gross emissions are directly observed
     """
 
-    method_nLU: pint.Quantity = field(default=Q(1, "1"), validator=check_units("1"))
+    method_nLU: pint.Quantity = field(
+        default=Q(1, "1"), validator=[check_units("1"), check_binary_switches()]
+    )
     """Nitrogen land use flux calculation method [dimensionless].
 
     Selects the input data type and calculation approach:
@@ -660,9 +664,10 @@ class CarbonNitrogenCycleModelConfig:
     """Maximum CO₂ effect factor for the sigmoid form [dimensionless].
     """
 
-    method_CO2_NPP: pint.Quantity = field(default=Q(0, "1"), validator=check_units("1"))
-    """CO₂ effect factor calculation method (value from 0 to 2),
-    otherwise eff_CO2 is set equal to 1.
+    method_CO2_NPP: pint.Quantity = field(
+        default=Q(0, "1"), validator=[check_units("1"), check_blend_method(2)]
+    )
+    """CO₂ effect factor calculation method (0 to 2 inclusive).
     """
 
     sns_NPP2dT: pint.Quantity = field(default=Q(0, "1/K"), validator=check_units("1/K"))
@@ -675,7 +680,9 @@ class CarbonNitrogenCycleModelConfig:
     """Sensitivity of NPP to temperature changes, sigmoid form [K⁻¹]
     """
 
-    method_dT_NPP: pint.Quantity = field(default=Q(0, "1"), validator=check_units("1"))
+    method_dT_NPP: pint.Quantity = field(
+        default=Q(0, "1"), validator=[check_units("1"), check_blend_method(1)]
+    )
     """Blending parameter between exponential (0) and sigmoid (1) NPP responses
     [dimensionless]
     """
