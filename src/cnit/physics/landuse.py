@@ -562,8 +562,10 @@ class LanduseCalculator:
         Dict[str, pint.Quantity]
             Dictionary with named flux series (see public methods for details).
 
+        Raises
+        ------
         ValueError
-            If a nonzero input uses a method other than 0 or 1.
+            If the supplied time step is nonfinite or nonpositive.
 
         Notes
         -----
