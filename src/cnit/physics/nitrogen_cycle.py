@@ -735,27 +735,6 @@ class NitrogenTurnoverCalculator:
             ),
         }
 
-    def calculate_nLS_numeric(
-        self,
-        NplsM_GtN: float,
-        tau_NplsM_yr: float,
-        frc_nLSgas: float,
-        eff_dT_nLSgas: float,
-    ) -> Dict[str, float]:
-        """Numeric counterpart of :meth:`calculate_nLS` for ODE integration.
-
-        This applies the same mineral-pool loss equation as :meth:`calculate_nLS`,
-        using plain numeric values to avoid Pint overhead in the solver callback.
-        The pool value represents GtN, turnover time represents years, and the loss
-        fraction and temperature effect are dimensionless. The returned flux
-        represents GtN/yr.
-        """
-        return {
-            "NflxLS": NplsM_GtN
-            / tau_NplsM_yr
-            * (frc_nLSgas * eff_dT_nLSgas + (1 - frc_nLSgas))
-        }
-
 
 @define
 class NitrogenCycleCalculator:
@@ -1128,34 +1107,6 @@ class NitrogenCycleCalculator:
         dNplsM_dt = NflxAD + NflxFT + NflxNetMIN - NflxPU - NflxLS - NflxLUmin
 
         return [dNplsM_dt]
-
-    def calculate_dNplsM_dt_numeric(
-        self,
-        NflxPU_GtN_yr: float,
-        NflxNetMIN_GtN_yr: float,
-        NflxLS_GtN_yr: float,
-        NflxAD_GtN_yr: float,
-        NflxFT_GtN_yr: float,
-        NflxLUmin_GtN_yr: float,
-    ) -> np.ndarray:
-        """Numeric counterpart of :meth:`calculate_dNplsM_dt` for ODE integration.
-
-        This applies the same mineral-pool balance equation as
-        :meth:`calculate_dNplsM_dt`, using plain numeric values to avoid Pint
-        overhead in the solver callback. Fluxes and the returned derivative
-        represent GtN/yr.
-        """
-        return np.array(
-            [
-                NflxAD_GtN_yr
-                + NflxFT_GtN_yr
-                + NflxNetMIN_GtN_yr
-                - NflxPU_GtN_yr
-                - NflxLS_GtN_yr
-                - NflxLUmin_GtN_yr
-            ],
-            dtype=float,
-        )
 
     def calculate_Nflx_all(
         self,
