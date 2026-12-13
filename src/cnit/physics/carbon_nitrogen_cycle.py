@@ -59,10 +59,9 @@ class CarbonNitrogenCycleModel:
         * Land use change impacts (deforestation, afforestation, regrowth)
 
     The model uses annual timesteps in its default examples and also accepts evenly spaced
-    subannual time axes. It solves the carbon and nitrogen cycles iteratively to capture
-    their bidirectional coupling. A key feature is the explicit calculation of nitrogen
-    deficit (difference between nitrogen required and available for plant uptake), which
-    creates feedback loops regulating both carbon and nitrogen cycling. Allocation
+    subannual time axes. A key feature is the explicit calculation of the nitrogen
+    deficit, the difference between nitrogen required and available for plant uptake.
+    This deficit regulates both carbon and nitrogen fluxes. Allocation
     fractions describe pool turnover transfers within each model timestep.
 
     **Model Architecture:**
@@ -85,19 +84,20 @@ class CarbonNitrogenCycleModel:
 
     **Coupling Strategy:**
 
-    The carbon and nitrogen cycles are coupled through an iterative approach:
+    The model calculates nitrogen demand, nitrogen availability and their effects
+    on carbon and nitrogen fluxes in the following sequence:
 
     1. Calculate potential NPP (without nitrogen limitation)
     2. Calculate nitrogen requirement based on NPP and stoichiometry
-    3. Calculate nitrogen availability from mineralization and external inputs
+    3. Estimate nitrogen availability from net mineralization and deposition
     4. Calculate nitrogen deficit (required - available)
     5. Apply nitrogen limitation effect to get actual NPP
     6. Calculate nitrogen uptake and fixation based on actual NPP
     7. Solve carbon cycle with nitrogen effects
     8. Solve nitrogen cycle with carbon-driven demand
 
-    This approach ensures that carbon and nitrogen dynamics are mutually consistent
-    while avoiding numerical instability from simultaneous solution.
+    Both cycles use the same nitrogen deficit, calculated from potential NPP
+    and estimated nitrogen availability before the pool dynamics are solved.
 
     **Configuration:**
 
@@ -409,7 +409,9 @@ class CarbonNitrogenCycleModel:
         xr.Dataset
             Dataset containing results for all experiments, with an 'experiment'
             dimension for comparison. Variables are aligned across experiments
-            using outer join (missing values filled with NaN).
+            using an outer join. In mixed runs, nitrogen variables are filled
+            with NaN for carbon-only experiments. If all experiments are
+            carbon-only, the dataset omits nitrogen variables entirely.
 
         Examples
         --------
@@ -468,7 +470,9 @@ class CarbonNitrogenCycleModel:
         ----------
         time_axis
             Evenly spaced time points for simulation [yr]. All input
-            series must have one value per time point.
+            series must have one value per time point. The first point must
+            match the initial time of each active solver. The spacing sets
+            the duration of every land-use interval.
         dT_s
             Time series of temperature anomaly relative to preindustrial [K].
         CO2_s
@@ -545,17 +549,27 @@ class CarbonNitrogenCycleModel:
 
         .. math::
 
-            \\epsilon_{N(NPP)} = e^{s_{NPP2PUdef} \\times PUdef}
+            \\epsilon_{N(NPP)} = e^{-s_{NPP2PUdef} \\times PUdef}
 
-        Negative deficit (nitrogen surplus) can enhance NPP, while positive deficit
-        (nitrogen limitation) reduces NPP.
+        For a positive sensitivity, a nitrogen surplus (negative deficit)
+        enhances NPP and a positive deficit reduces it. Zero sensitivity
+        leaves NPP unchanged.
 
-        **Model Switches:**
+        **Model Switches**
 
-        The behavior can be controlled through switches:
-        - switch_N = 0: Carbon-only mode (no nitrogen limitation)
-        - switch_Cpls = [0,0,0]: Freeze all carbon pools
-        - switch_Npls = [0,0,0,0]: Freeze all nitrogen pools
+        - ``switch_N = 0`` disables nitrogen cycling and nitrogen limitation.
+          The output dataset omits all nitrogen variables.
+        - ``switch_Cpls`` controls the plant, litter and soil carbon pools,
+          respectively.
+        - ``switch_Npls`` controls the plant, litter, soil and mineral nitrogen
+          pools, respectively.
+
+        For each pool, 1 enables its dynamics and 0 holds the stock at its
+        initial value. When all pools of a cycle are frozen, the model skips
+        that cycle's solver and its calculation of non-state variables.
+
+        With ``switch_N = 1``, nitrogen limitation still applies even when
+        ``switch_Npls = [0, 0, 0, 0]``.
 
         See Also
         --------
@@ -777,7 +791,7 @@ class CarbonNitrogenCycleModel:
 
         .. math::
 
-            \\epsilon_{N(NPP)} = e^{s_{NPP2PUdef} \\times PUdef}
+            \\epsilon_{N(NPP)} = e^{-s_{NPP2PUdef} \\times PUdef}
 
         **Nitrogen Budget:**
 
@@ -793,14 +807,18 @@ class CarbonNitrogenCycleModel:
 
             PUavail = NetMIN + AD
 
-        where NetMIN has temperature-sensitive and long-term components.
+        where NetMIN is the estimate used for the uptake budget. It includes
+        temperature-sensitive and long-term components. Fertilizer enters
+        the mineral stock balance separately and is excluded from PUavail.
 
-        **Switch Behavior:**
+        **Switch Behavior**
 
-        When nitrogen cycle is disabled (switch_N = 0):
-        - NPP = NPPpot (no nitrogen limitation)
-        - All nitrogen fluxes set to NaN
-        - Model runs in carbon-only mode
+        When ``switch_N = 0``, this method returns the following values.
+
+        - NPP and LPR equal their potential values.
+        - All nitrogen fluxes and nitrogen budget variables are NaN.
+
+        The output dataset of :meth:`run` omits these nitrogen variables.
 
         See Also
         --------
@@ -921,16 +939,20 @@ class CarbonNitrogenCycleModel:
         time_step: pint.Quantity,
     ):
         """
-        Calculate equilibrium initial state for the model.
+        Calculate equilibrium turnover fluxes and turnover times for model
+        initialisation.
 
-        This method calculates the equilibrium pool sizes and turnover times that
-        would result from steady input conditions. It is typically used to initialize
-        the model in equilibrium with preindustrial conditions before running transient
-        simulations.
+        This method determines the turnover times required to maintain the
+        prescribed initial carbon and nitrogen pool sizes at equilibrium.
+        It is typically used to initialise the model under preindustrial
+        conditions before running a transient simulation.
 
-        The method uses the first timestep values of all input series to calculate steady-state
-        fluxes, then uses inverse turnover calculations to determine equilibrium pool
-        sizes and turnover times.
+        The first value of each input time series is used to calculate the
+        initial fluxes and environmental effects. Assuming steady state
+        (dC/dt = 0 and dN/dt = 0), the model determines the turnover flux
+        required to balance the inputs and outputs of each pool. It then
+        calculates the corresponding turnover time from the prescribed
+        pool size, turnover flux and environmental effects.
 
         Parameters
         ----------
@@ -990,23 +1012,23 @@ class CarbonNitrogenCycleModel:
 
         **Usage:**
 
-        Typical workflow for equilibrium initialization:
+        For a model and an experiment with matching nitrogen switches,
+        use the experiment's time spacing and first forcing values.
 
         .. code-block:: python
 
-            # Calculate equilibrium
+            forcing = experiment.to_input_dict()
+            time_axis = forcing.pop("time_axis")
             eqm = model.calculate_mdl_eqm0(
-                dT_s=preindustrial_temp,
-                CO2_s=preindustrial_CO2,
-                time_step=time_axis[1] - time_axis[0],
-                # ... other preindustrial inputs ...
+                time_step=time_axis[1] - time_axis[0], **forcing
             )
 
-            # Set initial pool sizes (if desired)
-            model.mdl_c_cycle.CplsP0 = eqm_pool_sizes["CplsP"]
-
-            # Set equilibrium turnover times
+            # Assign the equilibrium turnover time for plant carbon.
             model.mdl_c_cycle.calc_c_turnover.tau_CplsP = eqm["tau_CplsP_inverse"]
+
+        Before running the simulation, assign the remaining carbon turnover
+        times in the same way. With ``switch_N = 1``, also assign the four
+        nitrogen turnover times to ``model.mdl_n_cycle.calc_n_turnover``.
 
         See Also
         --------
@@ -1077,12 +1099,16 @@ class CarbonNitrogenCycleModel:
         NflxLUmin: pint.Quantity,
     ):
         """
-        Calculate equilibrium state from specified fluxes.
+        Calculate equilibrium turnover fluxes and turnover times from
+        prescribed carbon and nitrogen fluxes.
 
-        This method calculates equilibrium pool sizes and turnover times given a set
-        of fluxes and environmental conditions. It assumes steady state (dC/dt = 0,
-        dN/dt = 0) and solves for the pool sizes and turnover times that satisfy
-        mass balance.
+        This method accepts the initial fluxes directly. Use
+        :meth:`calculate_mdl_eqm0` to calculate them from forcing time series.
+
+        Assuming steady state (dC/dt = 0 and dN/dt = 0), the model determines
+        the turnover flux required to balance each pool. The prescribed
+        initial pool sizes and environmental effects then determine the
+        turnover times corresponding to these fluxes.
 
         Parameters
         ----------
@@ -1114,7 +1140,7 @@ class CarbonNitrogenCycleModel:
         Returns
         -------
         Dict[str, pint.Quantity]
-            Dictionary containing equilibrium values (see : meth:`calculate_mdl_eqm0`
+            Dictionary containing equilibrium values (see :meth:`calculate_mdl_eqm0`
             for complete list).
 
         Notes
@@ -1127,16 +1153,16 @@ class CarbonNitrogenCycleModel:
 
             \\sum Inputs = \\sum Outputs
 
-        This allows solving for either:
-        - Pool sizes (given fluxes and turnover times), or
-        - Turnover times (given fluxes and pool sizes)
+        For each pool, the inverse calculation first determines the turnover
+        flux needed to balance the other inputs and outputs. It then uses
+        the configured stock and environmental modifiers to infer the
+        corresponding baseline turnover time.
 
-        The inverse methods solve for turnover times from the equilibrium condition.
+        **Environmental effects**
 
-        **Environmental Effects:**
-
-        All environmental effects are calculated at the specified conditions (dT, CO₂, etc.)
-        and applied to determine equilibrium turnover rates.
+        Temperature, the uptake deficit and land-use regrowth modify turnover.
+        The supplied production fluxes already include the CO₂ response.
+        With nitrogen disabled, only carbon results are returned.
 
         See Also
         --------
