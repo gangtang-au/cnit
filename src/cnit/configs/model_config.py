@@ -581,20 +581,21 @@ class CarbonNitrogenCycleModelConfig:
        * - ``switch_N``
          - 1
          - dimensionless
-         - Zero disables nitrogen-cycle coupling; any non-zero value enables it.
+         - 0 disables nitrogen coupling and omits nitrogen outputs. 1 enables coupling.
        * - ``switch_Cpls``
          - [1, 1, 1]
          - dimensionless
-         - For plant, litter, and soil carbon pools, 1 enables and 0 freezes the pool; other
-           values scale its derivative.
+         - Each entry enables (1) or freezes (0) the corresponding plant, litter
+           or soil carbon pool.
        * - ``switch_Npls``
          - [1, 1, 1, 1]
          - dimensionless
-         - For plant, litter, and soil nitrogen pools, other values scale derivatives; the
-           mineral pool is disabled at 0 and enabled otherwise.
+         - Each entry enables (1) or freezes (0) the corresponding plant, litter,
+           soil or mineral nitrogen pool when nitrogen coupling is enabled.
 
-    Land-use method selectors accept only 0 or 1. An invalid selector raises an error
-    when non-zero land-use inputs are processed; all-zero flux inputs return zero fluxes.
+    Switches and land-use method selectors accept only 0 or 1. Validation
+    applies even when all land-use inputs are zero. Freezing every pool in
+    a cycle skips its solver and associated non-state diagnostics.
     """
 
     frc_rgr: pint.Quantity = field(default=Q(0.9, "1"), validator=check_units("1"))
