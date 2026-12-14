@@ -63,7 +63,8 @@ def test_equilibrium_initialization_keeps_carbon_and_nitrogen_pools_stable(
             tau,
         )
 
-    years = np.arange(1850, 1861)
+    # Small residuals in balanced fluxes can cause drift over long integrations.
+    years = np.arange(1850, 2851)
     result = model.run(
         time_axis=Q(years, "yr"),
         dT_s=Q(np.zeros(years.size), "K"),

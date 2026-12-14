@@ -106,6 +106,7 @@ import pint
 
 from ..utils.units import check_units, Q
 from ..utils.maths import (
+    EQUILIBRIUM_TOL,
     SOLVER_ATOL,
     SOLVER_RTOL,
     SolveError,
@@ -1828,7 +1829,12 @@ class NitrogenCycleModel:
                 )
                 * pool_switches
             )
-            if np.all(np.abs(dydt) < 1e-12):
+            # Preserve equilibrium only when all three pool balances are negligible.
+            if (
+                abs(dydt[0]) < EQUILIBRIUM_TOL
+                and abs(dydt[1]) < EQUILIBRIUM_TOL
+                and abs(dydt[2]) < EQUILIBRIUM_TOL
+            ):
                 dydt[:] = 0
             return dydt
 

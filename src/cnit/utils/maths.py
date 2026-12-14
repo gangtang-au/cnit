@@ -10,6 +10,10 @@ import pint
 SOLVER_ATOL = 1e-6
 SOLVER_RTOL = 1e-3
 
+# Absolute rate threshold for all three organic pools [GtC/yr or GtN/yr].
+# Suppress round-off in balanced fluxes before adaptive integration amplifies it.
+EQUILIBRIUM_TOL = 1e-12
+
 
 class PackedLinearInterpolator:
     """Fast vectorized linear interpolator for multiple synchronized time series.
