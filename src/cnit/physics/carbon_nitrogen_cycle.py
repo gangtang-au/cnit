@@ -612,7 +612,6 @@ class CarbonNitrogenCycleModel:
         }
         res_extra = make_dataset_from_var_dict(res_dict_extra, time_axis)
 
-        ones = np.ones_like(time_axis)
         if sum(self.mdl_c_cycle.switch_Cpls) != 0:
             eff_dT_cLP, eff_dT_cLD, eff_dT_cSR = (
                 self.calc_eff_dT.calculate_eff_dT_cLPLDSR(dT=dT_s)
@@ -641,6 +640,7 @@ class CarbonNitrogenCycleModel:
                 eff_LU_cSR_s=eff_LU_cSR,
             ).add_non_state_variables()
         else:
+            ones = np.ones_like(time_axis)
             res_dict_c = {
                 "CplsP": self.mdl_c_cycle.CplsP0 * ones,
                 "CplsL": self.mdl_c_cycle.CplsL0 * ones,
@@ -690,6 +690,7 @@ class CarbonNitrogenCycleModel:
                 eff_LU_nSR_s=eff_LU_nSR,
             ).add_non_state_variables()
         else:
+            ones = np.ones_like(time_axis)
             res_dict_n = {
                 "NplsP": self.mdl_n_cycle.NplsP0 * ones,
                 "NplsL": self.mdl_n_cycle.NplsL0 * ones,
