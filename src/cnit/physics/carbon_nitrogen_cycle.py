@@ -1,5 +1,5 @@
 """
-MAGICC Coupled Carbon-Nitrogen Cycle Model (CNit) Implementation
+MAGICC coupled carbon-nitrogen cycle model (CNit) implementation
 """
 
 from copy import copy
@@ -64,25 +64,25 @@ class CarbonNitrogenCycleModel:
     This deficit regulates both carbon and nitrogen fluxes. Allocation
     fractions describe pool turnover transfers within each model timestep.
 
-    **Model Architecture:**
+    **Model architecture:**
 
     The model consists of several interconnected calculator components:
 
-    - **Land Use Calculator** (:class:`LanduseCalculator`): Processes land use change
+    - **Land use calculator** (:class:`LanduseCalculator`): Processes land use change
       emissions and regrowth fluxes for both carbon and nitrogen
-    - **Effect Calculators**: Compute environmental modifiers
+    - **Effect calculators**: Compute environmental modifiers
         * :class:`EffectCO2Calculator`: CO₂ fertilization effects
         * :class:`EffectTemperatureCalculator`: Temperature effects on all processes
         * :class:`EffectCarbonNitrogenCouplingCalculator`: C-N coupling effects
         * :class:`EffectLanduseCalculator`: Land use effects on turnover rates
-    - **Flux Calculators**:
+    - **Flux calculators**:
         * :class:`CarbonNPPLPRCalculator`: NPP and LPR with environmental modifiers
         * :class:`NitrogenPUBNFCalculator`: PU and BNF with nitrogen deficit feedbacks
-    - **Cycle Models**:
+    - **Cycle models**:
         * :class:`CarbonCycleModel`: Solves carbon pool dynamics (3 pools)
         * :class:`NitrogenCycleModel`: Solves nitrogen pool dynamics (4 pools)
 
-    **Coupling Strategy:**
+    **Coupling strategy:**
 
     The model calculates nitrogen demand, nitrogen availability and their effects
     on carbon and nitrogen fluxes in the following sequence:
@@ -504,7 +504,7 @@ class CarbonNitrogenCycleModel:
         xr.Dataset
             Complete simulation results containing:
 
-            **Carbon Cycle Variables:**
+            **Carbon cycle variables:**
 
             - Pool sizes: CplsP, CplsL, CplsS, CplsPLS
             - Primary fluxes: CflxNPP, CflxNPPpot, CflxLPR, CflxLPRpot
@@ -513,7 +513,7 @@ class CarbonNitrogenCycleModel:
             - Derived fluxes: CflxRH, CflxNetPLS
             - Land use: CflxLUgrs, CflxLUrgr, cumulative land use changes
 
-            **Nitrogen Cycle Variables** (omitted when switch_N=0):
+            **Nitrogen cycle variables** (omitted when switch_N=0):
 
             - Pool sizes: NplsP, NplsL, NplsS, NplsM, NplsPLS, NplsPLSM
             - Primary fluxes: NflxPU, NflxBNF, NflxAD, NflxFT
@@ -526,7 +526,7 @@ class CarbonNitrogenCycleModel:
 
         Notes
         -----
-        **Solution Sequence:**
+        **Solution sequence:**
 
         The model solves carbon and nitrogen cycles in sequence to maintain consistency:
 
@@ -537,7 +537,7 @@ class CarbonNitrogenCycleModel:
         5. **Solve carbon cycle:**  With nitrogen effects on all processes
         6. **Solve nitrogen cycle:**  With carbon-driven demand
 
-        **Nitrogen Limitation:**
+        **Nitrogen limitation:**
 
         When switch_N = 1, nitrogen limitation affects carbon processes through:
 
@@ -555,7 +555,7 @@ class CarbonNitrogenCycleModel:
         enhances NPP and a positive deficit reduces it. Zero sensitivity
         leaves NPP unchanged.
 
-        **Model Switches**
+        **Model switches**
 
         - ``switch_N = 0`` disables nitrogen cycling and nitrogen limitation.
           The output dataset omits all nitrogen variables.
@@ -759,19 +759,19 @@ class CarbonNitrogenCycleModel:
         -------
         Dictionary containing the following time series:
 
-            **Carbon Fluxes:**
+            **Carbon fluxes:**
 
             - CflxNPP: Actual (nitrogen-limited) net primary production [GtC/yr]
             - CflxLPR: Actual (nitrogen-limited) litter production respiration [GtC/yr]
             - CflxNPPpot: Potential (non-nitrogen-limited) NPP [GtC/yr]
             - CflxLPRpot: Potential (non-nitrogen-limited) LPR [GtC/yr]
 
-            **Nitrogen Fluxes:**
+            **Nitrogen fluxes:**
 
             - NflxPU: Plant nitrogen uptake [GtN/yr]
             - NflxBNF: Biological nitrogen fixation [GtN/yr]
 
-            **Nitrogen Budget:**
+            **Nitrogen budget:**
 
             - NflxPUreq: Nitrogen required for plant uptake [GtN/yr]
             - NflxPUavail: Nitrogen available for plant uptake [GtN/yr]
@@ -780,7 +780,7 @@ class CarbonNitrogenCycleModel:
 
         Notes
         -----
-        **Nitrogen Limitation Feedback:**
+        **Nitrogen limitation feedback:**
 
         The nitrogen limitation on NPP follows:
 
@@ -794,7 +794,7 @@ class CarbonNitrogenCycleModel:
 
             \\epsilon_{N(NPP)} = e^{-s_{NPP2PUdef} \\times PUdef}
 
-        **Nitrogen Budget:**
+        **Nitrogen budget:**
 
         Nitrogen requirement is based on stoichiometry:
 
@@ -812,7 +812,7 @@ class CarbonNitrogenCycleModel:
         temperature-sensitive and long-term components. Fertilizer enters
         the mineral stock balance separately and is excluded from PUavail.
 
-        **Switch Behavior**
+        **Switch behavior**
 
         When ``switch_N = 0``, this method returns the following values.
 
@@ -986,14 +986,14 @@ class CarbonNitrogenCycleModel:
         Dict[str, pint.Quantity]
             Dictionary containing equilibrium values for:
 
-            **Carbon Equilibrium:**
+            **Carbon equilibrium:**
 
             - CflxLP_inverse, CflxLD_inverse, CflxSR_inverse: Turnover fluxes
             - CflxLP2L_inverse, CflxLP2S_inverse: Litter production partitioning
             - CflxLD2S_inverse, CflxLD2A_inverse: Litter decomposition partitioning
             - tau_CplsP_inverse, tau_CplsL_inverse, tau_CplsS_inverse: Turnover times
 
-            **Nitrogen Equilibrium** (if nitrogen cycle active):
+            **Nitrogen equilibrium** (if nitrogen cycle active):
 
             - NflxLP_inverse, NflxLD_inverse, NflxSR_inverse, NflxLS_inverse: Turnover fluxes
             - NflxLP2L_inverse, NflxLP2S_inverse: Litter production partitioning
@@ -1003,7 +1003,7 @@ class CarbonNitrogenCycleModel:
 
         Notes
         -----
-        **Equilibrium Concept:**
+        **Equilibrium concept:**
 
         At equilibrium, pool sizes are constant (dC/dt = 0, dN/dt = 0), which means:
 
@@ -1146,7 +1146,7 @@ class CarbonNitrogenCycleModel:
 
         Notes
         -----
-        **Equilibrium Mass Balance:**
+        **Equilibrium mass balance:**
 
         For each pool, at equilibrium (dX/dt = 0):
 
@@ -1336,18 +1336,18 @@ class CarbonNitrogenCycleModel:
         -------
             Dictionary containing:
 
-            **Turnover Fluxes:**
+            **Turnover fluxes:**
 
             - CflxLP_inverse: Litter production [GtC/yr]
             - CflxLD_inverse: Litter decomposition [GtC/yr]
             - CflxSR_inverse: Soil respiration [GtC/yr]
 
-            **Partitioned Fluxes:**
+            **Partitioned fluxes:**
 
             - CflxLP2L_inverse, CflxLP2S_inverse: LP allocation
             - CflxLD2S_inverse, CflxLD2A_inverse: LD allocation
 
-            **Equilibrium Turnover Times:**
+            **Equilibrium turnover times:**
 
             - tau_CplsP_inverse: Plant pool turnover time [yr]
             - tau_CplsL_inverse: Litter pool turnover time [yr]
@@ -1355,7 +1355,7 @@ class CarbonNitrogenCycleModel:
 
         Notes
         -----
-        **Mass Balance Equations:**
+        **Mass balance equations:**
 
         For each pool at equilibrium:
 
@@ -1369,7 +1369,7 @@ class CarbonNitrogenCycleModel:
 
         These are solved sequentially to find equilibrium cLP, cLD, and cSR.
 
-        **Turnover Time Calculation:**
+        **Turnover time calculation:**
 
         From first-order kinetics:
 
@@ -1514,19 +1514,19 @@ class CarbonNitrogenCycleModel:
         Dict[str, pint.Quantity]
             Dictionary containing:
 
-            **Turnover Fluxes:**
+            **Turnover fluxes:**
             - NflxLP_inverse, NflxLD_inverse, NflxSR_inverse, NflxLS_inverse
 
-            **Partitioned Fluxes:**
+            **Partitioned fluxes:**
             - NflxLP2L_inverse, NflxLP2S_inverse: LP allocation
             - NflxLD2S_inverse, NflxLD2M_inverse: LD allocation
 
-            **Equilibrium Turnover Times:**
+            **Equilibrium turnover times:**
             - tau_NplsP_inverse, tau_NplsL_inverse, tau_NplsS_inverse, tau_NplsM_inverse
 
         Notes
         -----
-        **Mass Balance Equations:**
+        **Mass balance equations:**
 
         For equilibrium in each pool:
 

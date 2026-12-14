@@ -1,4 +1,4 @@
-CNit Configuration API
+CNit configuration API
 ======================
 
 This section documents model parameters and experiment inputs. For a runnable

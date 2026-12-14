@@ -1,4 +1,4 @@
-Land Use
+Land use
 ========
 
 This module calculates carbon and nitrogen fluxes associated with land-use

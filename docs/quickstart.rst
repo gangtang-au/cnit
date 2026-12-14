@@ -1,4 +1,4 @@
-Quickstart Guide
+Quickstart guide
 ================
 
 This guide will get you up and running with CNit in minutes.
@@ -13,7 +13,7 @@ Requirements
 - pip (Python package installer)
 - For developers: conda or mamba (recommended)
 
-For Users
+For users
 ~~~~~~~~~
 
 If you just want to use CNit:
@@ -22,7 +22,7 @@ If you just want to use CNit:
 
    pip install cnit
 
-For Developers
+For developers
 ~~~~~~~~~~~~~~
 
 To set up a development environment for this project, follow these steps:
@@ -70,7 +70,7 @@ To set up a development environment for this project, follow these steps:
    cd cnit
    make env
 
-Alternative: Using venv
+Alternative: using venv
 ~~~~~~~~~~~~~~~~~~~~~~~
 
 If you prefer not to use conda:
@@ -113,7 +113,7 @@ other installation options. From a venv, build the documentation with:
 
 The repository-level ``make docs`` target requires an active Conda environment.
 
-Verify Installation
+Verify installation
 ~~~~~~~~~~~~~~~~~~~
 
 Check that CNit is installed correctly:
@@ -133,7 +133,7 @@ You can also verify by importing the package in Python:
 
 If the import succeeds without errors, CNit is ready to use!
 
-Basic Usage
+Basic usage
 -----------
 
 The runnable basic usage example is provided as a Jupyter notebook. It covers
@@ -145,7 +145,7 @@ plotting the carbon and nitrogen fluxes and pools.
 
    CNit_quickstart_basic_usage
 
-Next Steps
+Next steps
 ----------
 
 - Read :doc:`overview` to understand the model structure

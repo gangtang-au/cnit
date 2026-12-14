@@ -1,5 +1,5 @@
 """
-Effect Factor Calculators for the CNit Model.
+Effect factor calculators for the CNit model.
 
 This module defines the calculators responsible for computing the
 dimensionless "effect factors" (e.g., from temperature change, CO₂, land use)
@@ -42,12 +42,12 @@ class EffectLanduseCalculator:
     1. **Effects on NPP**: Adjustments to primary production based on cumulative land
        use changes, blending instantaneous and equilibrium perspectives to capture
        both immediate impacts and long-term land-use dynamics
-    2. **Effects on Turnovers**: Short-term immediate effects on litter production,
+    2. **Effects on turnovers**: Short-term immediate effects on litter production,
        decomposition, and soil respiration based on the current regrowth flux
 
     Notes
     -----
-    **Box Model Context and the Need for Land Use Effects**
+    **Box model context and the need for land use effects**
 
     In a box model with constant turnover times, pool sizes naturally return to
     equilibrium after any perturbation. Without land use effects, the system would
@@ -57,7 +57,7 @@ class EffectLanduseCalculator:
     - Adjusting NPP to reflect permanent changes in productive land area
     - Modifying turnover rates during ecosystem recovery to capture transient dynamics
 
-    **Dual Effect Framework**
+    **Dual effect framework**
 
     The calculator distinguishes between two complementary mechanisms:
 
@@ -71,7 +71,7 @@ class EffectLanduseCalculator:
       ecosystem recovery. These effects fade as vegetation recovers, avoiding
       permanent equilibrium shifts.
 
-    **Regrowth Flux as Proxy for Turnover Effects**
+    **Regrowth flux as proxy for turnover effects**
 
     The turnover effects use regrowth flux as a proxy for land use perturbation
     state because:
@@ -183,7 +183,7 @@ class EffectLanduseCalculator:
 
         Notes
         -----
-        **The Box Model Equilibrium Return**
+        **The box model equilibrium return**
 
         In a box model framework with constant turnover times, carbon pools always return
         to their initial equilibrium state following any perturbation, whether deforestation
@@ -204,11 +204,11 @@ class EffectLanduseCalculator:
         net changes in productive land area, ensuring that long-term pool sizes reflect
         the persistent impact of land use change.
 
-        **Deforestation Effect: Balancing Two Perspectives**
+        **Deforestation effect: balancing two perspectives**
 
         Two complementary approaches characterize the deforestation effect:
 
-        **1. Equilibrium Perspective** (:math:`\\epsilon_{LUdfst}^{eqm}`)
+        **1. Equilibrium perspective** (:math:`\\epsilon_{LUdfst}^{eqm}`)
 
         Represents the ultimate long-term NPP reduction assuming all potential regrowth
         is complete:
@@ -231,7 +231,7 @@ class EffectLanduseCalculator:
         (:math:`\\tau_{rgr}`), so at time t during active regrowth, :math:`\\epsilon_{LUdfst}^{eqm}`
         underestimates the realized impact because it doesn't account for lagged regrowth.
 
-        **2. Instantaneous Perspective** (:math:`\\epsilon_{LUdfst}^{inst}`)
+        **2. Instantaneous perspective** (:math:`\\epsilon_{LUdfst}^{inst}`)
 
         Represents the realized net impact at the current time:
 
@@ -248,7 +248,7 @@ class EffectLanduseCalculator:
           :math:`\\epsilon_{LUdfst}^{eqm}` because regrowth hasn't caught up
         - Long-term (after :math:`\\tau_{rgr}`): Both converge to the same value
 
-        **Limitations of Using Either Perspective Alone**
+        **Limitations of using either perspective alone**
 
         **Why** :math:`\\epsilon_{LUdfst}^{inst}` **alone overestimates the effect:**
 
@@ -269,7 +269,7 @@ class EffectLanduseCalculator:
           actual lag in the NPP response. During active regrowth, the realized NPP
           reduction is larger than the long-term equilibrium would suggest.
 
-        **Combined Approach:  Weighted Blending**
+        **Combined approach:  weighted blending**
 
         The effective deforestation effect blends both perspectives with an adaptive
         weighting scheme:
@@ -305,7 +305,7 @@ class EffectLanduseCalculator:
           * High φ (more regrowth): Equilibrium perspective dominates, appropriately
             reducing reliance on the exaggerated instantaneous effect
 
-        **Afforestation Effect: Similar Blending Without Tuning**
+        **Afforestation effect: similar blending without tuning**
 
         The equilibrium and instantaneous afforestation effects mirror the deforestation
         formulation:
@@ -339,7 +339,7 @@ class EffectLanduseCalculator:
         - Therefore, equilibrium and instantaneous perspectives are equally valid and don't
           require adaptive weighting
 
-        **Total Land Use Effect on NPP**
+        **Total land use effect on NPP**
 
         The final multiplicative effect combines deforestation (NPP reduction) and
         afforestation (NPP amplification):
@@ -441,7 +441,7 @@ class EffectLanduseCalculator:
 
         Notes
         -----
-        **Why Turnover Effects Are Necessary**
+        **Why turnover effects are necessary**
 
         The NPP adjustment (``calculate_eff_LU_NPP``) prevents full equilibrium
         return in the long term, but it primarily controls the ultimate equilibrium
@@ -452,7 +452,7 @@ class EffectLanduseCalculator:
         missing from the model, even though the long-term equilibrium is correctly
         adjusted.
 
-        **Mathematical Formulation**
+        **Mathematical formulation**
 
         Each effect factor follows an exponential response function:
 
@@ -464,7 +464,7 @@ class EffectLanduseCalculator:
         :math:`i` (litter production, litter decomposition, or soil respiration)
         and :math:`LUrgr` is the current regrowth flux.
 
-        **Why Regrowth Flux Is a Good Proxy**
+        **Why regrowth flux is a good proxy**
 
         Using regrowth flux to parameterize turnover effects is appropriate because:
 
@@ -479,7 +479,7 @@ class EffectLanduseCalculator:
         5. **Single time-varying indicator**: Provides a convenient scalar measure
            of the system's current land-use response
 
-        **Interpretation of Sensitivities**
+        **Interpretation of sensitivities**
 
         - **Positive** :math:`s_{i2LUrgr}`: Process rate increases with regrowth
           (e.g., high litter production in rapidly accumulating young forests)
@@ -487,7 +487,7 @@ class EffectLanduseCalculator:
           (e.g., reduced soil respiration as system recovers from disturbance pulse)
         - **Zero** :math:`s_{i2LUrgr}`: Process rate unaffected by land use state
 
-        **No Long-Term Equilibrium Change**
+        **No long-term equilibrium change**
 
         As the regrowth flux declines to zero, these turnover effects return to 1.0.
         This means:
@@ -568,7 +568,7 @@ class EffectCO2Calculator:
 
     Notes
     -----
-    **Physical Basis of CO₂ Fertilization**
+    **Physical basis of CO₂ fertilization**
 
     Elevated CO₂ enhances plant productivity through two main mechanisms:
 
@@ -584,7 +584,7 @@ class EffectCO2Calculator:
     - Water availability
     - Temperature regime
 
-    **Choice of Formulation**
+    **Choice of formulation**
 
     Different formulations represent different hypotheses about CO₂ response:
 
@@ -597,7 +597,7 @@ class EffectCO2Calculator:
     - **Sigmoid**: Strong saturation with explicit maximum effect. Most conservative
       at high CO₂, captures potential acclimation or nutrient limitation feedbacks.
 
-    **Calibration Strategy**
+    **Calibration strategy**
 
     The rectangular hyperbolic sensitivity :math:`s^{rect}_{CO_2}` is automatically
     derived to match the logarithmic form at two reference concentrations (340 and
@@ -676,9 +676,9 @@ class EffectCO2Calculator:
 
         Notes
         -----
-        **Three CO₂ Effect Formulations**
+        **Three CO₂ effect formulations**
 
-        1. **Logarithmic Form** (simple, commonly used):
+        1. **Logarithmic form** (simple, commonly used):
 
            .. math::
 
@@ -701,7 +701,7 @@ class EffectCO2Calculator:
            - :math:`s^{log}_{CO_2} = 0.6`: Doubling CO₂ increases NPP by ~42%
            - Literature estimates typically range from 0.2 to 0.6
 
-        2. **Rectangular Hyperbolic Form** (Gifford formulation, includes saturation):
+        2. **Rectangular hyperbolic form** (Gifford formulation, includes saturation):
 
            .. math::
               \\epsilon^{rect}_{CO_2} = \\frac{1/(CO_{2,ref}-CO_{2,b}) + s^{rect}_{CO_2}}{
@@ -735,7 +735,7 @@ class EffectCO2Calculator:
            - More physiologically grounded than logarithmic form
            - Used in some process-based terrestrial biosphere models
 
-        3. **Sigmoid Form** (flexible, allows specified maximum effect):
+        3. **Sigmoid form** (flexible, allows specified maximum effect):
 
            .. math::
               \\epsilon^{sig}_{CO_2} = \\frac{\\epsilon^{sig}_{CO_2,max}}{
@@ -751,7 +751,7 @@ class EffectCO2Calculator:
            - Can represent nutrient limitation or acclimation feedbacks
            - Most conservative at very high CO₂ concentrations
 
-        **Blending Between Formulations**
+        **Blending between formulations**
 
         The final effect factor is a linear blend controlled by ``method_CO2_NPP``:
 
@@ -839,7 +839,7 @@ class EffectTemperatureCalculator:
 
     Notes
     -----
-    **Exponential Temperature Response (Q10 Framework)**
+    **Exponential temperature response (q10 framework)**
 
     Most temperature effects use exponential formulations:
 
@@ -998,7 +998,7 @@ class EffectTemperatureCalculator:
 
         Notes
         -----
-        **NPP Temperature Effect (Blended Exponential-Sigmoid)**
+        **NPP temperature effect (blended exponential-sigmoid)**
 
             .. math::
 
@@ -1034,7 +1034,7 @@ class EffectTemperatureCalculator:
         A zero sensitivity fixes its component at 1. With both sensitivities
         set to zero, temperature has no direct effect on NPP for any blend.
 
-        **LPR Temperature Effect (Simple Exponential)**
+        **LPR temperature effect (simple exponential)**
 
         .. math::
 
@@ -1084,14 +1084,14 @@ class EffectTemperatureCalculator:
 
         Notes
         -----
-        **Mathematical Formulation**
+        **Mathematical formulation**
 
         Each effect follows a simple exponential (Q10-type) response:
 
         .. math::
            \\epsilon_{T(i)} = \\exp(s_{i2dT} \\times \\Delta T)
 
-        **Soil Respiration: Critical for Climate-Carbon Feedback**
+        **Soil respiration: critical for climate-carbon feedback**
 
         The soil respiration temperature sensitivity (``sns_cSR2dT``) is a key
         parameter determining climate-carbon feedback strength:
@@ -1099,7 +1099,7 @@ class EffectTemperatureCalculator:
         .. math::
            \\epsilon_{T(cSR)} = \\exp(s_{cSR2dT} \\times \\Delta T)
 
-        **Typical Q10 values for soil respiration**:
+        **Typical q10 values for soil respiration**:
 
         - Conservative: Q10 = 1.5 (:math:`s_{cSR2dT}` = 0.041 K⁻¹)
         - Moderate: Q10 = 2.0 (:math:`s_{cSR2dT}` = 0.069 K⁻¹)
@@ -1118,7 +1118,7 @@ class EffectTemperatureCalculator:
 
         This difference propagates to multi-decadal cumulative carbon losses.
 
-        **Litter Production and Decomposition**
+        **Litter production and decomposition**
 
         - **Litter production** (``sns_cLP2dT``): May be positive (stress-induced
           turnover) or near zero (controlled by other factors like NPP and
@@ -1128,7 +1128,7 @@ class EffectTemperatureCalculator:
           Q10 ~ 2.0-2.5, similar to soil respiration. Microbial decomposer
           activity accelerates with warmth.
 
-        **Limitations and Caveats**
+        **Limitations and caveats**
 
         1. **Moisture coupling**: Temperature effects on decomposition are often
            modulated by moisture availability (not explicitly represented). In
@@ -1176,7 +1176,7 @@ class EffectTemperatureCalculator:
 
         Notes
         -----
-        **Mathematical Formulation**
+        **Mathematical formulation**
 
         Both effects use simple exponential responses:
 
@@ -1186,7 +1186,7 @@ class EffectTemperatureCalculator:
         .. math::
            \\epsilon_{T(BNF)} = \\exp(s_{BNF2dT} \\times \\Delta T)
 
-        **Plant Nitrogen Uptake**
+        **Plant nitrogen uptake**
 
         Temperature affects N uptake through multiple mechanisms:
 
@@ -1197,7 +1197,7 @@ class EffectTemperatureCalculator:
            temperature
         4. **Mycorrhizal activity**: Symbiotic fungi are temperature-sensitive
 
-        **Biological Nitrogen Fixation**
+        **Biological nitrogen fixation**
 
         Symbiotic N fixation (e.g., legumes + rhizobia, actinorhizal plants) is
         strongly temperature-dependent:
@@ -1208,7 +1208,7 @@ class EffectTemperatureCalculator:
            supply to symbionts
         4. **Nodule formation**: Temperature affects infection and nodulation
 
-        **Interaction with Carbon-Nitrogen Coupling**
+        **Interaction with carbon-nitrogen coupling**
 
         These temperature effects interact with C-N coupling effects:
 
@@ -1253,14 +1253,14 @@ class EffectTemperatureCalculator:
 
         Notes
         -----
-        **Mathematical Formulation**
+        **Mathematical formulation**
 
         All effects use exponential responses:
 
         .. math::
            \\epsilon_{T(i)} = \\exp(s_{i2dT} \\times \\Delta T)
 
-        **Nitrogen Mineralization (nSR): Supply of Plant-Available N**
+        **Nitrogen mineralization (nSR): supply of plant-available N**
 
         Nitrogen mineralization (conversion of organic N to mineral NH4+ and NO3-)
         is temperature-sensitive, typically with Q10 ~ 2.0-2.5:
@@ -1276,7 +1276,7 @@ class EffectTemperatureCalculator:
 
         Typical sensitivities: :math:`s_{nSR2dT}` ~ 0.05-0.09 K⁻¹ (Q10 ~ 1.6-2.5).
 
-        **Gaseous Nitrogen Losses (nLSgas): N Retention vs. Loss**
+        **Gaseous nitrogen losses (nLSgas): N retention vs. loss**
 
         Gaseous N losses include:
 
@@ -1331,7 +1331,7 @@ class EffectCarbonNitrogenCouplingCalculator:
     "progressive nitrogen limitation" where CO₂-stimulated growth is increasingly
     constrained by nitrogen availability.
 
-    **Switch Parameter**
+    **Switch parameter**
 
     The ``switch_N`` parameter toggles nitrogen limitation effects:
 

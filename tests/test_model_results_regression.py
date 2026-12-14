@@ -123,15 +123,8 @@ def _print_max_differences(current, baseline, config_names, duration_label):
 
                 current_values = np.asarray(current[key], dtype=float)
                 baseline_values = np.asarray(baseline[key], dtype=float)
-                assert current_values.shape == baseline_values.shape, (
-                    f"Output shape differs for {key}: current={current_values.shape}, "
-                    f"baseline={baseline_values.shape}"
-                )
-
-                if np.isnan(current_values).all():
-                    continue
                 absolute_difference = np.abs(current_values - baseline_values)
-                max_abs = float(np.nanmax(absolute_difference))
+                max_abs = float(np.max(absolute_difference))
                 metric = differences[name]
                 if max_abs > metric["max_abs"]:
                     metric["max_abs"] = max_abs
@@ -142,7 +135,7 @@ def _print_max_differences(current, baseline, config_names, duration_label):
                     relative_difference = absolute_difference[
                         nonzero_baseline
                     ] / np.abs(baseline_values[nonzero_baseline])
-                    max_rel = float(np.nanmax(relative_difference))
+                    max_rel = float(np.max(relative_difference))
                     if max_rel > metric["max_rel"]:
                         metric["max_rel"] = max_rel
                         metric["rel_case"] = f"{config_name}::{experiment}"
@@ -163,8 +156,23 @@ def _print_max_differences(current, baseline, config_names, duration_label):
         )
 
 
-def test_all_configs_report_differences_from_baseline(tmp_path):
-    """Report key output differences from the selected baseline."""
+def _assert_series_matches(key, current, baseline):
+    """Compare both revisions in the same environment, allowing only round-off."""
+    assert current.shape == baseline.shape, (
+        f"{key}: shape changed from {baseline.shape} to {current.shape}"
+    )
+    assert np.isfinite(current).all(), f"{key}: nonfinite current output"
+    assert np.isfinite(baseline).all(), f"{key}: nonfinite baseline output"
+    if key.endswith("::__time"):
+        np.testing.assert_array_equal(current, baseline, err_msg=key)
+    else:
+        np.testing.assert_allclose(
+            current, baseline, rtol=1e-9, atol=1e-12, err_msg=key
+        )
+
+
+def test_all_configs_match_baseline(tmp_path):
+    """Check every output and report differences for selected diagnostics."""
     baseline_ref = os.environ.get("CNIT_BASELINE_REF", "main")
     try:
         baseline_description = _describe_baseline_ref(baseline_ref)
@@ -230,6 +238,9 @@ def test_all_configs_report_differences_from_baseline(tmp_path):
             f"Output keys differ: current-only={sorted(current_keys - baseline_keys)}, "
             f"baseline-only={sorted(baseline_keys - current_keys)}"
         )
+
+        for key in sorted(current_keys):
+            _assert_series_matches(key, current[key], baseline[key])
 
         config_names = ("default", *calibrated_configs)
         _print_max_differences(

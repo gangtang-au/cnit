@@ -1,4 +1,4 @@
-Coupled Carbon-Nitrogen Cycle
+Coupled carbon-nitrogen cycle
 =============================
 
 The coupled model combines the carbon and nitrogen cycle components. Its

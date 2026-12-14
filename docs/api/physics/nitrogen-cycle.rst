@@ -1,4 +1,4 @@
-Nitrogen Cycle
+Nitrogen cycle
 ==============
 
 This module documents nitrogen supply, pool turnover, transfers, and losses.

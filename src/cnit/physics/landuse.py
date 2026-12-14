@@ -1,35 +1,35 @@
 """
-Land Use Flux Calculator for the CNit Model.
+Land use flux calculator for the CNit model.
 
 This module defines the :class:`LanduseCalculator` class, which processes land use
 input data and translates it into the specific fluxes required by the CNit
 model. The calculator handles both carbon and nitrogen land use fluxes with explicit
 separation of deforestation, afforestation (or reforestation), and regrowth dynamics.
 
-**Key Features:**
+**Key features:**
 
-1. **Explicit Separation of Deforestation and Afforestation:**
+1. **Explicit separation of deforestation and afforestation:**
    Land use gross emissions (LUgrs) are separated into deforestation (LUdfst, always
    positive) and afforestation/reforestation (LUafst, always positive). This separation
    is critical for scenarios involving carbon dioxide removal (CDR) and net-zero targets
    where afforestation plays a significant role.
 
-2. **Regrowth Following Deforestation:**
+2. **Regrowth following deforestation:**
    Natural recovery after deforestation is represented through partial regrowth (LUrgr),
    calculated as a fraction of deforestation distributed over a regrowth timescale.
 
-3. **Decay Following Afforestation:**
+3. **Decay following afforestation:**
    Carbon sequestered through afforestation may not remain permanently due to vegetation
    turnover. The calculator includes an afforestation decay flux (LUafst_decay) that
    represents the gradual return of a fraction of sequestered carbon.
 
-4. **Flexible Input Methods:**
+4. **Flexible input methods:**
    Supports two calculation methods:
 
    - Method 0: Uses net emissions (LUnet) as input (e.g., AFOLU emissions)
    - Method 1: Uses gross emissions (LUgrs) as input (e.g., harvest/deforestation data)
 
-**Land Use Flux Relationships:**
+**Land use flux relationships:**
 
 The net land use emission is related to gross emission and regrowth by:
 
@@ -48,7 +48,7 @@ where:
 - :math:`LUdfst(t) = \\max(LUgrs(t), 0)` (deforestation, positive)
 - :math:`LUafst(t) = \\max(-LUgrs(t), 0)` (afforestation, positive)
 
-**Regrowth Dynamics:**
+**Regrowth dynamics:**
 
 For an interval with positive gross land use flux rate :math:`F_i` and duration
 :math:`\\Delta t`, the deforestation amount is :math:`D_i = F_i \\Delta t`.
@@ -70,7 +70,7 @@ events whose regrowth periods are active:
     LUrgr(t) = \\sum_i \\frac{\\varphi D_i}{\\tau_{rgr}}
     \\mathbb{1}_{[t_{i+1}, t_{i+1}+\\tau_{rgr})}(t)
 
-**Afforestation Decay:**
+**Afforestation decay:**
 
 Similarly, a fraction of each interval's afforestation amount decays at a constant
 rate over the afforestation-decay timescale, beginning at the next interval boundary.
@@ -95,11 +95,11 @@ afforestation decay acts for only half of it. Using a whole number of annual
 intervals keeps the reported rate aligned with the timestep. The implemented rates
 can therefore differ slightly from the rates in the equations above.
 
-**Calculation Algorithms:**
+**Calculation algorithms:**
 
 The calculator uses two different algorithms depending on the input method:
 
-**Method 0: Net Emission as Input**
+**Method 0: net emission as input**
 
 When using net emissions as input (suitable for AFOLU emissions data), the algorithm
 iteratively calculates gross flux by adding regrowth, then propagates regrowth and
@@ -131,7 +131,7 @@ This method ensures that when net emissions are negative (indicating net sequest
 beyond regrowth), the resulting negative gross flux is properly interpreted as
 afforestation rather than negative deforestation.
 
-**Method 1: Gross Emission as Input**
+**Method 1: gross emission as input**
 
 When using gross emissions directly (suitable for harvest/deforestation data), the
 algorithm uses the provided gross flux and calculates regrowth and afforestation decay
@@ -165,7 +165,7 @@ interval-by-interval reference implementation of the same calculation.
 This method is more straightforward when gross emissions are directly observed from
 data sources like forest harvest statistics.
 
-**Important Notes:**
+**Important notes:**
 
 - :math:`LUafst\\_decay` is not part of the net land use flux equations. It provides
   a reference for afforestation-related decay independent of environmental changes,
@@ -182,7 +182,7 @@ data sources like forest harvest statistics.
 - The algorithms properly handle edge cases including zero fluxes and boundary effects
   at the start and end of time series.
 
-**Typical Usage:**
+**Typical usage:**
 
 .. code-block:: python
 
@@ -322,7 +322,7 @@ class LanduseCalculator:
         Dict[str, pint.Quantity]
             Dictionary containing carbon flux time series:
 
-            **Instantaneous Fluxes [GtC/yr]:**
+            **Instantaneous fluxes [GtC/yr]:**
 
             - CflxLUgrs: Gross land use flux (can be positive or negative)
             - CflxLUrgr: Regrowth flux following deforestation (always non-negative)
@@ -330,7 +330,7 @@ class LanduseCalculator:
             - CflxLUafst: Afforestation flux (always non-negative)
             - CflxLUafst_decay: Afforestation decay flux (always non-negative)
 
-            **Cumulative Quantities [GtC]:**
+            **Cumulative quantities [GtC]:**
 
             - cumsum_CflxLUrgr: Cumulative regrowth carbon
             - cumsum_CflxLUdfst: Cumulative deforestation carbon
@@ -339,7 +339,7 @@ class LanduseCalculator:
 
         Notes
         -----
-        **Flux Relationships:**
+        **Flux relationships:**
 
         Net emissions relate to gross emissions and regrowth:
 
@@ -361,7 +361,7 @@ class LanduseCalculator:
 
             LUafst(t) = \\max(-LUgrs(t), 0)
 
-        **Regrowth Calculation:**
+        **Regrowth calculation:**
 
         Each positive gross flux rate is multiplied by the interval duration to get
         the amount of deforestation during that interval. The fraction ``frc_rgr``
@@ -372,7 +372,7 @@ class LanduseCalculator:
         over those intervals. Regrowth beyond the end of the supplied series is
         outside the returned result.
 
-        **Afforestation Decay:**
+        **Afforestation decay:**
 
         For each negative gross flux rate, the absolute interval amount is multiplied
         by ``1 - frc_rgr``. This afforestation-decay amount is spread uniformly over
@@ -382,7 +382,7 @@ class LanduseCalculator:
         where :math:`\\phi = 1 - \\varphi` by default. The current calculator
         sets :math:`\\tau_{afst\\_decay} = \\tau_{rgr}`.
 
-        **Method Selection:**
+        **Method selection:**
 
         - Method 0: Calculates LUgrs from LUnet by adding calculated regrowth.
           Suitable when net emissions are the primary data source (e.g., AFOLU).
@@ -390,13 +390,13 @@ class LanduseCalculator:
         - Method 1: Uses LUgrs directly and calculates regrowth from it.
           Suitable when gross emissions are observed directly (e.g., harvest data).
 
-        **Cumulative Quantities:**
+        **Cumulative quantities:**
 
         Cumulative values track the total historical land use changes and are used
         to calculate land use effects on ecosystem productivity (see
         :class:`EffectLanduseCalculator`).
 
-        **Time Resolution:**
+        **Time resolution:**
 
         The interval width is the difference between adjacent time coordinates. For
         example, coordinates spaced by ``0.5 yr`` represent half-year flux intervals,
@@ -457,7 +457,7 @@ class LanduseCalculator:
         -------
         Dictionary containing nitrogen flux time series:
 
-            **Instantaneous Fluxes [GtN/yr]:**
+            **Instantaneous fluxes [GtN/yr]:**
 
             - NflxLUgrs: Gross land use flux from organic pools
             - NflxLUrgr: Regrowth flux following deforestation
@@ -466,7 +466,7 @@ class LanduseCalculator:
             - NflxLUafst_decay: Afforestation decay flux
             - NflxLUmin: Direct emission from mineral pool
 
-            **Cumulative Quantities [GtN]:**
+            **Cumulative quantities [GtN]:**
 
             - cumsum_NflxLUrgr: Cumulative regrowth nitrogen
             - cumsum_NflxLUdfst: Cumulative deforestation nitrogen
@@ -475,14 +475,14 @@ class LanduseCalculator:
 
         Notes
         -----
-        **Nitrogen-Specific Considerations:**
+        **Nitrogen-specific considerations:**
 
-        1. **Organic vs Mineral Emissions:**
+        1. **Organic vs mineral emissions:**
 
            - LUgrs, LUrgr, LUdfst, LUafst: Affect organic nitrogen pools (plant, litter, soil)
            - LUmin: Directly affects mineral nitrogen pool, bypassing organic pools
 
-        2. **Mineral Nitrogen Emissions:**
+        2. **Mineral nitrogen emissions:**
            Direct mineral emissions (LUmin) typically include:
 
            - NH₃ volatilization from fertilizer application
@@ -492,14 +492,14 @@ class LanduseCalculator:
            These emissions do not go through organic matter turnover and are subtracted
            directly from the mineral nitrogen pool.
 
-        3. **Stoichiometric Coupling:**
+        3. **Stoichiometric coupling:**
            Organic nitrogen land use fluxes (LUgrs) are coupled to carbon fluxes through
            ecosystem C:N ratios, but mineral emissions (LUmin) are independent.
 
         ``NemsLUmin_s`` is a direct mineral-pool loss flux. It is converted to GtN/yr
         and returned as ``NflxLUmin``.
 
-        **Typical Nitrogen Method:**
+        **Typical nitrogen method:**
 
         Method 1 is typically used for nitrogen because gross deforestation data
         combined with C:N ratios provides more direct estimates of organic nitrogen
@@ -582,7 +582,7 @@ class LanduseCalculator:
         each rate is multiplied by the interval duration before summation. When both
         input series are exactly zero, all component outputs are zero.
 
-        **Parameter Relationships:**
+        **Parameter relationships:**
 
         - frc_rgr: Regrowth fraction (varphi)
         - frc_afst_decay: Afforestation decay fraction (phi = 1 - varphi)

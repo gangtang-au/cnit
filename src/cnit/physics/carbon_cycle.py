@@ -1,12 +1,12 @@
 """
-MAGICC Terrestrial Carbon Cycle Model Implementation
+MAGICC terrestrial carbon cycle model implementation
 
 This module provides the implementation of the carbon cycle component of MAGICC's
 coupled carbon-nitrogen cycle model (CNit). It simulates the dynamics of terrestrial
 carbon pools and their responses to climate change, CO₂ fertilization, nitrogen
 availability, and land use change.
 
-**Carbon Cycle Components:**
+**Carbon cycle components:**
 
 - :class:`CarbonNPPLPRCalculator`: Calculates net primary production (NPP) and litter
   production respiration (LPR) fluxes with environmental modifiers
@@ -17,16 +17,16 @@ availability, and land use change.
 - :class:`CarbonCycleModel`: Solves the carbon cycle ODEs using scipy.integrate.solve_ivp
 - :class:`CarbonCycleModelResult`: Stores and processes carbon cycle simulation results
 
-**Key Model Features:**
+**Key model features:**
 
-1. **Three-Pool Structure**: The model tracks carbon in plant, litter, and soil organic
+1. **Three-pool structure**: The model tracks carbon in plant, litter, and soil organic
    matter pools, representing the major terrestrial carbon reservoirs.
 
-2. **Allocation Fractions with Cascading**: Empirical allocation fractions represent
+2. **Allocation fractions with cascading**: Empirical allocation fractions represent
    carbon transfers through multiple pools within each model timestep. Annual timesteps
    are used in the default examples; evenly spaced subannual time axes are also supported.
 
-3. **Environmental Modifiers**: All process rates are modified by dimensionless effect factors
+3. **Environmental modifiers**: All process rates are modified by dimensionless effect factors
    representing:
 
    - Temperature effects on decomposition and respiration
@@ -36,17 +36,17 @@ availability, and land use change.
 
    (see :mod:`effect_factor_calculators`)
 
-4. **First-Order Kinetics**: Carbon turnover from each pool follows first-order kinetics
+4. **First-order kinetics**: Carbon turnover from each pool follows first-order kinetics
    (flux = pool size / turnover time), modified by environmental effects.
 
-5. **Flux Partitioning**: Input fluxes (NPP, land use) are partitioned among pools using
+5. **Flux partitioning**: Input fluxes (NPP, land use) are partitioned among pools using
    empirical fractions that capture both direct allocation and rapid cycling over their
    model timestep.
 
-6. **Carbon-Nitrogen Coupling**:  Nitrogen availability affects carbon cycle processes through
+6. **Carbon-nitrogen coupling**:  Nitrogen availability affects carbon cycle processes through
    limitation effects on NPP and decomposition rates (calculated via nitrogen cycle effects).
 
-**Model Structure:**
+**Model structure:**
 
 The carbon cycle includes three terrestrial pools:
 
@@ -485,20 +485,20 @@ class CarbonCycleCalculator:
         -----
         The pool dynamics follow mass balance equations:
 
-        **Plant Pool:**
+        **Plant pool:**
 
         .. math::
 
             \\frac{dC_P}{dt} = NPP \\times f_{NPP2P} - LPR - cLP - cLUgrs \\times f_{cLUgrs2P}
 
-        **Litter Pool:**
+        **Litter pool:**
 
         .. math::
 
             \\frac{dC_L}{dt} = NPP \\times f_{NPP2L} + cLP \\times f_{cLP2L} - cLD -
             cLUgrs \\times f_{cLUgrs2L}
 
-        **Soil Pool:**
+        **Soil pool:**
 
         .. math::
 
@@ -513,7 +513,7 @@ class CarbonCycleCalculator:
           directly entering soil within the model timestep
         - :math:`f_{cLUgrs2S} = 1 - f_{cLUgrs2P} - f_{cLUgrs2L}` (remainder from soil)
 
-        **Allocation Fractions and Time Resolution:**
+        **Allocation fractions and time resolution:**
 
         All allocation fractions account for the rapid cascade of carbon through
         multiple pools over the model timestep. For example,
@@ -814,12 +814,12 @@ class CarbonCycleModelResult:
             Complete model results as xarray Dataset with time dimension and all
             variables labeled with descriptive names and units. The Dataset includes:
 
-            **State Variables:**
+            **State variables:**
 
             - CplsP, CplsL, CplsS: Individual pool sizes [GtC]
             - CplsPLS: Total terrestrial carbon [GtC]
 
-            **Primary Fluxes:**
+            **Primary fluxes:**
 
             - CflxNPP: Net primary production [GtC/yr]
             - CflxLPR: Litter production respiration [GtC/yr]
@@ -828,14 +828,14 @@ class CarbonCycleModelResult:
             - CflxSR: Soil respiration [GtC/yr]
             - CflxLUgrs: Gross land use emissions [GtC/yr]
 
-            **Partitioned Fluxes:**
+            **Partitioned fluxes:**
 
             - CflxNPP2P, CflxNPP2L, CflxNPP2S: NPP allocation to each pool
             - CflxLP2L, CflxLP2S: Litter production allocation
             - CflxLD2S, CflxLD2A: Litter decomposition to soil and atmosphere
             - CflxLUgrs2P, CflxLUgrs2L, CflxLUgrs2S: Land use emissions from each pool
 
-            **Derived Fluxes:**
+            **Derived fluxes:**
 
             - CflxRH: Total heterotrophic respiration [GtC/yr]
             - CflxNetPLS: Net change in terrestrial carbon [GtC/yr]
@@ -1040,7 +1040,7 @@ class CarbonCycleModel:
 
         Notes
         -----
-        **ODE System:**
+        **ODE system:**
 
         The model solves the following system of ODEs:
 
@@ -1057,7 +1057,7 @@ class CarbonCycleModel:
         where turnover fluxes (cLP, cLD, cSR) are calculated from pool sizes and
         environmental effects using first-order kinetics.
 
-        **Numerical Methods:**
+        **Numerical methods:**
 
         The solver uses scipy.integrate.solve_ivp with:
 
@@ -1066,7 +1066,7 @@ class CarbonCycleModel:
         - Relative tolerance: 1e-3
         - Default solver method (typically RK45)
 
-        **Pool Switches:**
+        **Pool switches:**
 
         Pool dynamics can be selectively disabled using switch_Cpls. When a switch
         is set to 0, the corresponding pool's rate of change is forced to zero,

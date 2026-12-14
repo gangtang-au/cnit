@@ -1,4 +1,4 @@
-Carbon Cycle
+Carbon cycle
 ============
 
 This module documents the carbon-pool turnover equations and their associated

@@ -1,4 +1,4 @@
-Related Projects
+Related projects
 ================
 
 MAGICC - Model for the Assessment of Greenhouse Gas Induced Climate Change

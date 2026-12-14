@@ -1,4 +1,4 @@
-Calibration Data and Results
+Calibration data and results
 ============================
 
 The `CNit Model Calibration and Results <https://doi.org/10.5281/zenodo.18116573>`_

@@ -1,4 +1,4 @@
-CNit Physics API
+CNit physics API
 ================
 
 This section documents CNit's process equations, parameterizations, and

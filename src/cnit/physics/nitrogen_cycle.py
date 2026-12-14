@@ -1,12 +1,12 @@
 """
-MAGICC Terrestrial Nitrogen Cycle Model Implementation
+MAGICC terrestrial nitrogen cycle model implementation
 
 This module provides the implementation of the nitrogen cycle component of MAGICC's
 coupled carbon-nitrogen cycle model (CNit). It simulates the dynamics of terrestrial
 nitrogen pools and their interactions with carbon cycling, climate change, atmospheric
 deposition, fertilizer application, and land use change.
 
-**Nitrogen Cycle Components:**
+**Nitrogen cycle components:**
 
 - :class:`NitrogenPUBNFCalculator`: Calculates plant nitrogen uptake (PU) and biological
   nitrogen fixation (BNF) fluxes with environmental modifiers and nitrogen deficit feedbacks
@@ -18,13 +18,13 @@ deposition, fertilizer application, and land use change.
   scipy.integrate.solve_ivp
 - :class:`NitrogenCycleModelResult`: Stores and processes nitrogen cycle simulation results
 
-**Key Model Features:**
+**Key model features:**
 
-1. **Four-Pool Structure**: The model tracks nitrogen in plant, litter, soil organic matter,
+1. **Four-pool structure**: The model tracks nitrogen in plant, litter, soil organic matter,
    and mineral (plant-available inorganic) pools, representing both organic and inorganic
    nitrogen reservoirs.
 
-2. **Two-Stage Solution**: The nitrogen cycle is solved in two sequential stages:
+2. **Two-stage solution**: The nitrogen cycle is solved in two sequential stages:
 
    - Stage 1: Organic nitrogen pools (plant, litter, soil)
    - Stage 2: Mineral nitrogen pool using net mineralization from Stage 1
@@ -32,7 +32,7 @@ deposition, fertilizer application, and land use change.
    This approach reflects the coupling between organic matter decomposition and mineral
    nitrogen availability.
 
-3. **Nitrogen Deficit Feedback**: A key feature is the explicit calculation of nitrogen
+3. **Nitrogen deficit feedback**: A key feature is the explicit calculation of nitrogen
    deficit for plant uptake:
 
    .. math::
@@ -43,16 +43,16 @@ deposition, fertilizer application, and land use change.
    nitrogen availability (PUavail) comes from mineralization and external inputs. This
    deficit drives compensatory responses in plant uptake efficiency and biological fixation.
 
-4. **Flux-Based Mineralization**: Net mineralization is parameterized as a flux-based process
+4. **Flux-based mineralization**: Net mineralization is parameterized as a flux-based process
    rather than relying on explicit mineral pool dynamics. This captures essential nitrogen
    limitation dynamics without modeling short-term mineral pool fluctuations; the mineral
    nitrogen pool turnover time is days to weeks.
 
-5. **Allocation Fractions with Cascading**: Empirical allocation fractions represent
+5. **Allocation fractions with cascading**: Empirical allocation fractions represent
    nitrogen transfers through multiple pools within each model timestep. Annual timesteps
    are used in the default examples; evenly spaced subannual time axes are also supported.
 
-6. **Environmental Modifiers**: All process rates are modified by dimensionless effect factors
+6. **Environmental modifiers**: All process rates are modified by dimensionless effect factors
    representing:
 
    - Temperature effects on turnover and mineralization
@@ -61,20 +61,20 @@ deposition, fertilizer application, and land use change.
 
    (see :mod:`effect_factor_calculators`)
 
-7. **Multiple Nitrogen Inputs**: The model includes both natural and anthropogenic nitrogen
+7. **Multiple nitrogen inputs**: The model includes both natural and anthropogenic nitrogen
    inputs:
 
    - Biological nitrogen fixation (BNF): Natural N₂ fixation by microorganisms
    - Atmospheric deposition (AD): Wet and dry deposition from atmospheric sources
    - Fertilizer application (FT): Direct anthropogenic nitrogen addition
 
-8. **Nitrogen Losses**: The model represents nitrogen losses through:
+8. **Nitrogen losses**: The model represents nitrogen losses through:
 
    - Gaseous emissions: Denitrification (N₂, N₂O, NO) and ammonia volatilization
    - Leaching: Nitrate leaching and dissolved organic nitrogen export
    - Land use change: Direct losses during deforestation and land conversion
 
-**Model Structure:**
+**Model structure:**
 
 The nitrogen cycle includes four terrestrial pools:
 
@@ -343,7 +343,7 @@ class NitrogenPUBNFCalculator:
         -----
         The following formulas are used:
 
-        **Nitrogen Required for Plant Uptake:**
+        **Nitrogen required for plant uptake:**
 
         .. math::
 
@@ -354,7 +354,7 @@ class NitrogenPUBNFCalculator:
         (``NCratio_PUreq``). This reflects the requirement for plants to maintain
         specific carbon-to-nitrogen stoichiometry during carbon assimilation.
 
-        **Nitrogen Available for Plant Uptake:**
+        **Nitrogen available for plant uptake:**
 
         Nitrogen availability comes from two sources:  atmospheric deposition and
         net mineralization. The net mineralization available for plant uptake
@@ -375,7 +375,7 @@ class NitrogenPUBNFCalculator:
         - :math:`NetMINlt0` is the baseline long-term net mineralization rate
         - :math:`s_{netmin2AD}` is the sensitivity to nitrogen deposition (``sns_NetMINlt2AD``)
 
-        **Components of Net Mineralization:**
+        **Components of net mineralization:**
 
         1. **Short-term component** (:math:`NetMIN_0 \\times e^{dT \\times sns_T}`):
            Represents the portion of current net mineralization available for plant
@@ -394,7 +394,7 @@ class NitrogenPUBNFCalculator:
              (mineralization - immobilization) is nitrogen-demanding, with deposition
              affecting the balance through priming effects (Cheng et al., 2019)
 
-        **Plant Uptake Deficit:**
+        **Plant uptake deficit:**
 
         .. math::
 
@@ -420,7 +420,7 @@ class NitrogenPUBNFCalculator:
         accounts for the balance between gross mineralization and microbial immobilization,
         while other nitrogen losses are not directly modeled in this simplified framework.
 
-        **Methodological Rationale for the Flux-Based Approximation:**
+        **Methodological rationale for the flux-based approximation:**
 
         The parameterization of PUavail effectively approximates mineral nitrogen
         availability for plant uptake without explicitly relying on the current
@@ -927,21 +927,21 @@ class NitrogenCycleCalculator:
         -----
         The pool dynamics follow mass balance equations:
 
-        **Plant Pool:**
+        **Plant pool:**
 
         .. math::
 
             \\frac{dN_P}{dt} = BNF \\times f_{BNF2P} + PU \\times f_{PU2P} - nLP -
             nLUgrs \\times f_{nLUgrs2P}
 
-        **Litter Pool:**
+        **Litter pool:**
 
         .. math::
 
             \\frac{dN_L}{dt} = BNF \\times f_{BNF2L} + PU \\times f_{PU2L} +
             nLP \\times f_{nLP2L} - nLD - nLUgrs \\times f_{nLUgrs2L}
 
-        **Soil Pool:**
+        **Soil pool:**
 
         .. math::
 
@@ -958,7 +958,7 @@ class NitrogenCycleCalculator:
           directly entering soil within the model timestep
         - :math:`f_{nLUgrs2S} = 1 - f_{nLUgrs2P} - f_{nLUgrs2L}` (remainder from soil)
 
-        **Allocation Fractions and Time Resolution:**
+        **Allocation fractions and time resolution:**
 
         All allocation fractions account for the rapid cascade of nitrogen through
         multiple pools over the model timestep. For example,
@@ -1385,13 +1385,13 @@ class NitrogenCycleModelResult:
             Complete model results as xarray Dataset with time dimension and all
             variables labeled with descriptive names and units. The Dataset includes:
 
-            **State Variables:**
+            **State variables:**
 
             - NplsP, NplsL, NplsS, NplsM: Individual pool sizes [GtN]
             - NplsPLS: Total organic nitrogen (plant + litter + soil) [GtN]
             - NplsPLSM: Total terrestrial nitrogen (organic + mineral) [GtN]
 
-            **Primary Fluxes:**
+            **Primary fluxes:**
 
             - NflxPU: Plant nitrogen uptake [GtN/yr]
             - NflxBNF: Biological nitrogen fixation [GtN/yr]
@@ -1404,7 +1404,7 @@ class NitrogenCycleModelResult:
             - NflxLUgrs: Gross land use emissions [GtN/yr]
             - NflxLUmin: Land use mineral nitrogen losses [GtN/yr]
 
-            **Partitioned Fluxes:**
+            **Partitioned fluxes:**
 
             - NflxPU2P, NflxPU2L, NflxPU2S: Plant uptake allocation to each pool
             - NflxBNF2P, NflxBNF2L, NflxBNF2S: BNF allocation to each pool
@@ -1412,7 +1412,7 @@ class NitrogenCycleModelResult:
             - NflxLD2S, NflxLD2M: Litter decomposition to soil and mineral
             - NflxLUgrs2P, NflxLUgrs2L, NflxLUgrs2S: Land use emissions from each pool
 
-            **Derived Fluxes:**
+            **Derived fluxes:**
 
             - NflxNetMIN: Total net mineralization (nLD2M + nSR) [GtN/yr]
             - NflxNetPLSM: Net change in total terrestrial nitrogen [GtN/yr]
@@ -1652,12 +1652,12 @@ class NitrogenCycleModel:
 
         Notes
         -----
-        **Two-Stage Solution:**
+        **Two-stage solution:**
 
         The nitrogen cycle is solved in two stages because the mineral pool depends
         on net mineralization from organic pools:
 
-        1. **Stage 1 - Organic pools (plant, litter, soil):**
+        1. **Stage 1 - organic pools (plant, litter, soil):**
 
         .. math::
 
@@ -1670,7 +1670,7 @@ class NitrogenCycleModel:
             \\frac{dN_S}{dt} = BNF \\times f_{BNF2S} + PU \\times f_{PU2S} +
             nLP \\times f_{nLP2S} + nLD \\times f_{nLD2S} - nSR - nLUgrs \\times f_{nLUgrs2S}
 
-        2. **Stage 2 - Mineral pool:**
+        2. **Stage 2 - mineral pool:**
 
         After solving organic pools, net mineralization is calculated:
 
@@ -1690,7 +1690,7 @@ class NitrogenCycleModel:
         where turnover fluxes (nLP, nLD, nSR, nLS) are calculated from pool sizes
         and environmental effects using first-order kinetics.
 
-        **Numerical Methods:**
+        **Numerical methods:**
 
         Stage 1 uses scipy.integrate.solve_ivp with:
 
@@ -1701,7 +1701,7 @@ class NitrogenCycleModel:
 
         Stage 2 updates the mineral pool analytically over each time interval.
 
-        **Pool Switches:**
+        **Pool switches:**
 
         Pool dynamics can be selectively disabled using switch_Npls. When a switch
         is set to 0, the corresponding pool's rate of change is forced to zero,

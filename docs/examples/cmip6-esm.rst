@@ -1,4 +1,4 @@
-CMIP6 ESM Emulation
+CMIP6 ESM emulation
 ===================
 
 This workflow emulates 16 CMIP6 Earth system models across ``1pctCO2``,
