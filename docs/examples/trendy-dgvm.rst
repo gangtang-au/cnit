@@ -1,4 +1,4 @@
-TRENDY DGVM Emulation
+TRENDY DGVM emulation
 =====================
 
 This workflow emulates 20 TRENDY-v11 dynamic global vegetation models for the
