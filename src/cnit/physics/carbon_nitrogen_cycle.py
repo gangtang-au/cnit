@@ -551,9 +551,9 @@ class CarbonNitrogenCycleModel:
 
             \\epsilon_{N(NPP)} = e^{-s_{NPP2PUdef} \\times PUdef}
 
-        For a positive sensitivity, a nitrogen surplus (negative deficit)
-        enhances NPP and a positive deficit reduces it. Zero sensitivity
-        leaves NPP unchanged.
+        For a positive sensitivity, a nitrogen deficit reduces NPP (nitrogen
+        limitation), while a nitrogen surplus enhances NPP (nitrogen
+        fertilisation). Zero sensitivity leaves NPP unchanged.
 
         **Model switches**
 

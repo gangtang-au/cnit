@@ -222,7 +222,7 @@ class CarbonNitrogenCycleModelConfig:
        * - ``sns_NPP2PUdef``
          - 0
          - yr/GtN
-         - Sensitivity of NPP to plant nitrogen uptake deficit.
+         - Non-negative sensitivity of NPP to plant nitrogen uptake deficit.
        * - ``sns_cLP2PUdef``
          - 0
          - yr/GtN
