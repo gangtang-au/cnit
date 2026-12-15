@@ -6,6 +6,34 @@ All notable changes to CNit will be documented here.
 The format follows `Keep a Changelog <https://keepachangelog.com/en/1.0.0/>`_,
 and this project adheres to `Semantic Versioning <https://semver.org/spec/v2.0.0.html>`_.
 
+Version 2.5.0 (unreleased)
+--------------------------
+
+**Changed**
+
+* Carbon-only simulations no longer report nitrogen variables. When combined
+  with nitrogen-enabled simulations, their missing nitrogen values appear
+  as NaN.
+* Simulations must start in the year represented by the prescribed initial
+  stocks.
+* Equilibrium initialisation and direct land-use flux calculations now
+  require an explicit time step.
+* Initial carbon and nitrogen stocks, turnover times and initial net primary
+  production must be strictly positive.
+* CNit now checks that the nitrogen cycle setting, land-use settings and parameters
+  for selecting CO₂ and temperature responses are within their valid ranges.
+
+**Fixed**
+
+* Net carbon and nitrogen fluxes are now expressed as annual rates even
+  when the simulation time step differs from one year.
+* Equilibrium initialisation now uses the specified time step to calculate
+  cumulative land-use effects.
+* At zero sensitivity, the rectangular hyperbolic CO₂ fertilisation response
+  now leaves net primary production unchanged.
+* Equilibrium initialisation no longer replaces invalid litter turnover
+  times with 99.99 years.
+
 Version 2.4.0 (2026-11-01)
 --------------------------
 
@@ -77,7 +105,7 @@ comprehensive documentation.
 * Quickstart guide and a TRENDY DGVM emulation workflow with code, outputs, and
   visualizations.
 
-**Model Features**
+**Model features**
 
 * Coupled carbon-nitrogen cycle for terrestrial ecosystems
 * Four nitrogen pools (plant, litter, soil, mineral) and three carbon pools
@@ -92,7 +120,7 @@ comprehensive documentation.
 
 See the :doc:`model overview <../overview>` for a detailed model description.
 
-Earlier Source Releases
+Earlier source releases
 -----------------------
 
 Source code for earlier CNit versions is archived in these Zenodo releases:

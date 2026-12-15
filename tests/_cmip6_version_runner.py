@@ -44,15 +44,6 @@ def _load_model(values):
     return CarbonNitrogenCycleModel.from_dict(params)
 
 
-def _experiment_forcing(forcing, model_name, experiment_name):
-    if experiment_name == "hist_ssp585":
-        historical = forcing.sel(experiment="historical", model=model_name)
-        ssp585 = forcing.sel(experiment="ssp585", model=model_name)
-        # Historical data end in 2014; use SSP585 starting in 2015.
-        return xr.where(historical.time < 2015, historical, ssp585).fillna(0)
-    return forcing.sel(experiment=experiment_name, model=model_name)
-
-
 model_configs = json.loads(config_path.read_text())
 forcing = xr.open_dataset(forcing_path)
 outputs = {}
@@ -61,13 +52,10 @@ try:
         model = _load_model(config_values)
         model_name = "ACCESS-ESM1-5" if config_name == "default" else config_name
         for experiment_name in EXPERIMENTS:
-            experiment_forcing = _experiment_forcing(
-                forcing,
-                model_name,
-                experiment_name,
-            )
-            valid_time = np.isfinite(experiment_forcing["CO2"].values)
-            experiment_forcing = experiment_forcing.isel(time=valid_time).fillna(0)
+            # CESM2 has no temperature forcing after 2014 in hist_ssp585.
+            experiment_forcing = forcing.sel(
+                model=model_name, experiment=experiment_name
+            ).dropna("time", subset=["dT"])
             time = experiment_forcing.time.values
             run_inputs = {
                 f"{name}_s": Q(experiment_forcing[name].values, unit)

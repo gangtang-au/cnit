@@ -1314,7 +1314,7 @@ class CarbonNitrogenCycleModelConfig:
         ----------
         csv_file
             Path to the calibration CSV file, such as
-            ``"data/cali_cmip6_best_fitting.csv"``.
+            ``"data/CMIP6_best_fitting_parameters.csv"``.
         model_name
             Name of the model column to load, such as ``"ACCESS-ESM1-5"``.
 

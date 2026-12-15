@@ -1,5 +1,23 @@
-CNit Documentation
+CNit documentation
 ==================
+
+|CI| |PyPI version| |Documentation| |PyPI Downloads|
+
+.. |CI| image:: https://github.com/gangtang-au/cnit/actions/workflows/ci.yml/badge.svg?branch=main
+   :target: https://github.com/gangtang-au/cnit/actions/workflows/ci.yml
+   :alt: CI
+
+.. |PyPI version| image:: https://img.shields.io/pypi/v/cnit
+   :target: https://pypi.org/project/cnit/
+   :alt: PyPI version
+
+.. |Documentation| image:: https://img.shields.io/readthedocs/cnit/latest
+   :target: https://cnit.readthedocs.io/en/latest/
+   :alt: Documentation
+
+.. |PyPI Downloads| image:: https://static.pepy.tech/personalized-badge/cnit?period=total&units=INTERNATIONAL_SYSTEM&left_color=BLACK&right_color=GREEN&left_text=downloads
+   :target: https://pepy.tech/projects/cnit
+   :alt: PyPI Downloads
 
 Welcome to the documentation for **CNit** (Carbon-Nitrogen Interactions in Terrestrial
 ecosystems), the coupled carbon-nitrogen cycle model for **MAGICC** (Model for the
@@ -16,11 +34,7 @@ and nitrogen through plant, litter, soil, and mineral pools, with explicit repre
 of carbon-nitrogen feedbacks, environmental effects (CO₂ fertilization, temperature, land
 use change), and nitrogen limitation on carbon uptake.
 
-.. image:: https://static.pepy.tech/personalized-badge/cnit?period=total&units=INTERNATIONAL_SYSTEM&left_color=BLACK&right_color=GREEN&left_text=downloads
-   :target: https://pepy.tech/projects/cnit
-   :alt: PyPI downloads
-
-**Key Features:**
+**Key features:**
 
 * Explicit carbon-nitrogen coupling with nitrogen limitation feedbacks
 * Four nitrogen pools (plant, litter, soil, mineral) and three carbon pools
@@ -32,17 +46,17 @@ use change), and nitrogen limitation on carbon uptake.
   within each timestep
 * Computationally efficient for integrated assessment modeling
 
-Quick Navigation
+Quick navigation
 ----------------
 
-**🔬 For Scientists**
+**🔬 For scientists**
    Understand the model's scientific basis, processes, and when to use CNit.
 
-   → See :doc:`CNit Model Overview <overview>` for the model’s scientific basis and :doc:`References <project_info/references>` for recommended publications.
+   → See :doc:`CNit model overview <overview>` for the model’s scientific basis and :doc:`References <project_info/references>` for recommended publications.
 
-   → See :doc:`CNit Physics API <api/cnit.physics>` for detailed scientific process descriptions and parameterizations.
+   → See :doc:`CNit physics API <api/cnit.physics>` for detailed scientific process descriptions and parameterizations.
 
-**📚 For Model Users**
+**📚 For model users**
    Install CNit and run your first simulation.
 
    → See :doc:`quickstart` for installation and basic usage.
@@ -51,18 +65,18 @@ Quick Navigation
    :doc:`TRENDY DGVM emulation <examples/trendy-dgvm>` for complete workflows,
    code, and outputs.
 
-   → See :doc:`CNit Physics API <api/cnit.physics>` for detailed process equations and parameterizations.
+   → See :doc:`CNit physics API <api/cnit.physics>` for detailed process equations and parameterizations.
 
    → See :doc:`api/cnit.configs` for model parameters and experiment inputs.
 
-**🛠️ For Developers**
+**🛠️ For developers**
    Contribute to CNit development.
 
    → See :doc:`api/cnit.physics` for implementation details.
 
    → See :doc:`contributing` for development setup and coding guidelines.
 
-Model Overview
+Model overview
 --------------
 
 Learn about CNit’s structure, processes, scientific basis, and intended use.
@@ -73,7 +87,7 @@ Learn about CNit’s structure, processes, scientific basis, and intended use.
 
    overview
 
-Getting Started
+Getting started
 ---------------
 
 Install CNit, then follow the basic usage guide to set up and run a simulation.
@@ -84,7 +98,7 @@ Install CNit, then follow the basic usage guide to set up and run a simulation.
 
    quickstart
 
-API Reference
+API reference
 -------------
 
 Look up detailed process parameterizations, model calculations, configuration
@@ -97,14 +111,14 @@ parameters, and class methods.
    api/cnit.physics
    api/cnit.configs
 
-Emulation Workflows
+Emulation workflows
 -------------------
 
 Explore complete CMIP6 ESM and TRENDY DGVM emulation workflows, with notebooks and
 model outputs.
 
 .. toctree::
-   :caption: Emulation Workflows
+   :caption: Emulation workflows
    :maxdepth: 2
 
    examples/cmip6-esm
@@ -123,7 +137,7 @@ Read the release history and find guidance for contributing to CNit.
    contributing
 
 
-Project Information
+Project information
 -------------------
 
 Find maintainer contact details, licensing and citation information, and related projects.

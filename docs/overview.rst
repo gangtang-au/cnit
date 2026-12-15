@@ -1,8 +1,8 @@
-CNit Model Overview
+CNit model overview
 ===================
 
-What is CNit?
--------------
+What is CNit
+------------
 
 CNit (Carbon-Nitrogen Interactions in Terrestrial ecosystems) is a process-based
 terrestrial biogeochemistry model that simulates the coupled dynamics of carbon and
@@ -19,7 +19,7 @@ CNit answers questions about terrestrial biogeochemistry in the climate system:
 - How do CO₂ fertilization and warming interact with nitrogen limitation?
 - What is the carbon sequestration potential of afforestation scenarios?
 
-Conceptual Framework
+Conceptual framework
 --------------------
 
 .. image:: _static/CNit_v2.png
@@ -36,43 +36,43 @@ annual timesteps. In the annual case, flux-allocation and pool-turnover fraction
 represent transfers within the year. If a subannual time axis is used, the same fractions
 apply within each model timestep.
 
-Model Structure
+Model structure
 ---------------
 
-Carbon Pools (3)
+Carbon pools (3)
 ~~~~~~~~~~~~~~~~
 
-**Plant Carbon Pool (CplsP)**
+**Plant carbon pool (CplsP)**
     Living plant biomass including leaves, wood, and roots.
 
-**Litter Carbon Pool (CplsL)**
+**Litter carbon pool (CplsL)**
     Dead plant material undergoing decomposition.
 
-**Soil Carbon Pool (CplsS)**
+**Soil carbon pool (CplsS)**
     Soil organic matter.
 
-Nitrogen Pools (4)
+Nitrogen pools (4)
 ~~~~~~~~~~~~~~~~~~
 
-**Plant Nitrogen Pool (NplsP)**
+**Plant nitrogen pool (NplsP)**
     Organic nitrogen in living plant biomass.
 
-**Litter Nitrogen Pool (NplsL)**
+**Litter nitrogen pool (NplsL)**
     Organic nitrogen in dead plant material.
 
-**Soil Nitrogen Pool (NplsS)**
+**Soil nitrogen pool (NplsS)**
     Organic nitrogen in soil organic matter.
 
-**Mineral Nitrogen Pool (NplsM)**
+**Mineral nitrogen pool (NplsM)**
     Inorganic nitrogen (NH₄⁺, NO₃⁻).
 
-Key Processes
+Key processes
 -------------
 
-Carbon Processes
+Carbon processes
 ~~~~~~~~~~~~~~~~
 
-**Net Primary Production (NPP)**
+**Net primary production (NPP)**
    Carbon fixation by plants through photosynthesis. Modified by:
 
    - CO₂ fertilization effect
@@ -80,48 +80,48 @@ Carbon Processes
    - Nitrogen effect
    - Land use effect
 
-**Litter Production Respiration (LPR)**
+**Litter production respiration (LPR)**
    Heterotrophic respiration associated with plant tissue fast turnover within one model timestep.
 
-**Carbon Turnover**
+**Carbon turnover**
    - Litter production (cLP): Plant → Litter transfer
    - Litter decomposition (cLD): Litter → Soil transfer and respiration
    - Soil respiration (cSR): Soil organic matter decomposition
 
-**Land Use Change**
+**Land use change**
    - Deforestation (cLUdfst): Carbon loss from land clearing
    - Afforestation (cLUafst): Carbon gain from reforestation
    - Regrowth (cLUrgr): Carbon uptake as vegetation returns after deforestation
 
-Nitrogen Processes
+Nitrogen processes
 ~~~~~~~~~~~~~~~~~~
 
-**Plant Nitrogen Uptake (PU)**
+**Plant nitrogen uptake (PU)**
    Transfer of mineral nitrogen from soil to plants, driven by plant demand.
 
-**Biological Nitrogen Fixation (BNF)**
+**Biological nitrogen fixation (BNF)**
    Conversion of atmospheric N₂ to organic nitrogen by microorganisms.
 
-**External Inputs**
+**External inputs**
    - Atmospheric deposition (AD): Wet and dry deposition
    - Fertilizer application (FT): Anthropogenic nitrogen addition
 
-**Nitrogen Turnover**
+**Nitrogen turnover**
    - Litter production (nLP): Plant → Litter transfer
    - Litter decomposition (nLD): Litter → Soil transfer and mineralization
    - Soil respiration (nSR): Soil organic nitrogen turnover and mineralization
    - Mineral losses (nLS): Gaseous emissions and leaching
 
-**Land Use Change**
+**Land use change**
    - Organic nitrogen losses (nLUgrs): From deforestation
    - Mineral nitrogen losses (nLUmin): Direct emissions during land conversion
 
-Carbon-Nitrogen Coupling
+Carbon-nitrogen coupling
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The key feature of CNit is bidirectional coupling between C and N cycles:
 
-**Nitrogen Limitation of Carbon Uptake**
+**Nitrogen limitation of carbon uptake**
    Nitrogen availability constrains NPP. The model calculates nitrogen deficit:
 
    .. math::
@@ -132,14 +132,14 @@ The key feature of CNit is bidirectional coupling between C and N cycles:
    comes from mineralization and external inputs. This deficit applies an exponential
    limitation effect on actual NPP.
 
-**Carbon-Driven Nitrogen Demand**
+**Carbon-driven nitrogen demand**
    Carbon uptake drives nitrogen demand through fixed C: N ratios. Higher NPP increases
    nitrogen uptake requirements and can stimulate biological nitrogen fixation.
 
-Key Model Features
+Key model features
 ------------------
 
-Time Resolution and Allocation Fractions
+Time resolution and allocation fractions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 CNit supports annual and evenly spaced subannual time axes; the default examples use
@@ -154,7 +154,7 @@ For example, if NPP is a constant 50 GtC/yr during a one-year timestep and
 over that year. This is the NPP contribution to the pool; other incoming and outgoing
 fluxes also affect its final size.
 
-Explicit Deforestation-Afforestation Separation
+Explicit deforestation-afforestation separation
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 CNit separates gross land use emissions into:
@@ -167,7 +167,7 @@ CNit separates gross land use emissions into:
 This separation is critical for carbon dioxide removal (CDR) scenarios where afforestation
 plays a major role.
 
-Nitrogen Deficit Feedback
+Nitrogen deficit feedback
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 CNit explicitly calculates nitrogen deficit (PUdef = PUreq - PUavail), which:
@@ -177,7 +177,7 @@ CNit explicitly calculates nitrogen deficit (PUdef = PUreq - PUavail), which:
 - Drives compensatory biological nitrogen fixation
 - Affects decomposition rates through C-N coupling
 
-Flux-Based Nitrogen Availability
+Flux-based nitrogen availability
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Because mineral nitrogen has very fast turnover (days to weeks) compared to the annual
@@ -185,7 +185,7 @@ timestep, nitrogen availability is parameterized as a flux rather than a pool si
 mineralization is calculated from organic matter decomposition and provides an estimate
 of plant-available nitrogen from internal sources.
 
-Two-Stage Nitrogen Solution
+Two-stage nitrogen solution
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The nitrogen cycle is solved in two stages:
@@ -196,29 +196,29 @@ The nitrogen cycle is solved in two stages:
 This approach reflects the coupling between organic matter decomposition and mineral
 nitrogen availability.
 
-Environmental Effects
+Environmental effects
 ~~~~~~~~~~~~~~~~~~~~~
 
 All process rates are modified by dimensionless effect factors:
 
-**CO₂ Effect**
+**CO₂ effect**
    Exponential enhancement of NPP with atmospheric CO₂ concentration.
 
-**Temperature Effects**
+**Temperature effects**
    Temperature modifiers for NPP, respiration, decomposition, plant uptake, biological
    fixation, and mineral nitrogen losses.
 
-**Nitrogen Effects**
+**Nitrogen effects**
    Exponential limitation of carbon processes (NPP, decomposition) based on nitrogen deficit.
 
-**Land Use Effects**
+**Land use effects**
    Modifications to process rates based on cumulative deforestation and afforestation history,
    blending equilibrium and instantaneous perspectives to capture transient dynamics.
 
-When to Use CNit
+When to use CNit
 ----------------
 
-CNit is Designed For:
+CNit is designed for:
 ~~~~~~~~~~~~~~~~~~~~~
 
 ✅ **Global-scale simulations** - Parameterized for global terrestrial biosphere
@@ -234,7 +234,7 @@ CNit is Designed For:
 
 ✅ **Carbon budget analysis** - Mass-conserving structure for carbon accounting
 
-Use Caution When:
+Use caution when:
 ~~~~~~~~~~~~~~~~~
 
 ⚠️ **Individual site simulations** - Not parameterized for site-specific characteristics
@@ -249,7 +249,7 @@ Use Caution When:
 
 ⚠️ **Other nutrients limit** - Only carbon and nitrogen are modeled
 
-Model Assumptions
+Model assumptions
 -----------------
 
 Key assumptions in CNit:
@@ -295,23 +295,23 @@ Key assumptions in CNit:
    turnover rates rather than explicit representation of microbial biomass, enzyme dynamics,
    or microbial community composition.
 
-Next Steps
+Next steps
 ----------
 
-**Understand the Science:**
+**Understand the science:**
    See the API documentation at :doc:`api/cnit.physics` for detailed equations and scientific
    descriptions in the docstrings. For complete theoretical background and validation,
    see the publications on the :doc:`References <project_info/references>` page.
 
-**Start Using CNit:**
+**Start using CNit:**
    Continue to :doc:`quickstart` to install CNit and run your first simulation.
 
-**Browse Examples:**
+**Browse examples:**
    See :doc:`CMIP6 ESM emulation <examples/cmip6-esm>` and
    :doc:`TRENDY DGVM emulation <examples/trendy-dgvm>` for common use cases and
    analysis workflows.
 
-Further Reading
+Further reading
 ---------------
 
 See the :doc:`References <project_info/references>` page for publications describing CNit

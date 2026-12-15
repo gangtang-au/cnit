@@ -70,7 +70,7 @@ def test_explicit_model_defaults_match_calculator_defaults():
 
 
 def test_parameter_csv_uses_explicit_file_and_model_name():
-    csv_path = Path(__file__).parents[1] / "data" / "cali_cmip6_best_fitting.csv"
+    csv_path = Path(__file__).parents[1] / "data" / "CMIP6_best_fitting_parameters.csv"
     config = CarbonNitrogenCycleModelConfig.from_parameter_csv(
         csv_path, model_name="ACCESS-ESM1-5"
     )

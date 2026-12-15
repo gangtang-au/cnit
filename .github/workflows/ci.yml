@@ -134,10 +134,10 @@ jobs:
         run: |
           python -m venv "$RUNNER_TEMP/cnit-wheel-env"
           "$RUNNER_TEMP/cnit-wheel-env/bin/python" -m pip install dist/*.whl
-          "$RUNNER_TEMP/cnit-wheel-env/bin/python" scripts/package_install_smoke.py data/cali_cmip6_best_fitting.csv
+          "$RUNNER_TEMP/cnit-wheel-env/bin/python" scripts/package_install_smoke.py data/CMIP6_best_fitting_parameters.csv
 
       - name: Install source distribution in a clean environment and run a smoke simulation
         run: |
           python -m venv "$RUNNER_TEMP/cnit-sdist-env"
           "$RUNNER_TEMP/cnit-sdist-env/bin/python" -m pip install dist/*.tar.gz
-          "$RUNNER_TEMP/cnit-sdist-env/bin/python" scripts/package_install_smoke.py data/cali_cmip6_best_fitting.csv
+          "$RUNNER_TEMP/cnit-sdist-env/bin/python" scripts/package_install_smoke.py data/CMIP6_best_fitting_parameters.csv

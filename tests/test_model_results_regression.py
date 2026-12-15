@@ -17,7 +17,7 @@ from cnit.configs.model_config import CarbonNitrogenCycleModelConfig
 
 TEST_DIR = Path(__file__).parent
 REPO_ROOT = TEST_DIR.parent
-PARAMETER_FILE = REPO_ROOT / "data" / "cali_cmip6_best_fitting.csv"
+PARAMETER_FILE = REPO_ROOT / "data" / "CMIP6_best_fitting_parameters.csv"
 FORCING_FILE = REPO_ROOT / "data" / "CMIP6_cali_forcing.nc"
 RUNNER = TEST_DIR / "_cmip6_version_runner.py"
 EXPERIMENTS = ("1pctCO2", "hist_ssp585")
@@ -158,9 +158,9 @@ def _print_max_differences(current, baseline, config_names, duration_label):
 
 def _assert_series_matches(key, current, baseline):
     """Compare both revisions in the same environment, allowing only round-off."""
-    assert current.shape == baseline.shape, (
-        f"{key}: shape changed from {baseline.shape} to {current.shape}"
-    )
+    assert (
+        current.shape == baseline.shape
+    ), f"{key}: shape changed from {baseline.shape} to {current.shape}"
     assert np.isfinite(current).all(), f"{key}: nonfinite current output"
     assert np.isfinite(baseline).all(), f"{key}: nonfinite baseline output"
     if key.endswith("::__time"):
@@ -201,8 +201,6 @@ def test_all_configs_match_baseline(tmp_path):
             )
         )
         for model_name in _cmip6_model_names()
-        if model_name
-        != "UKESM1-0-LL"  # Legacy calibration has zero carbon and nitrogen litter stocks.
     }
     config_path = tmp_path / "configs.json"
     config_path.write_text(

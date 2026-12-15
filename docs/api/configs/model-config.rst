@@ -29,7 +29,7 @@ from the table keep their defaults.
    from cnit import CNitModel, CNitModelConfig
 
    config = CNitModelConfig.from_parameter_csv(
-       "data/cali_cmip6_best_fitting.csv",
+       "data/CMIP6_best_fitting_parameters.csv",
        model_name="ACCESS-ESM1-5",
    )
    model = CNitModel.from_config(config)

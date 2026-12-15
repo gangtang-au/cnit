@@ -3,7 +3,7 @@ Contributing
 
 CNit is developed and maintained by Gang Tang as part of the MAGICC project.
 
-How to Contribute
+How to contribute
 -----------------
 
 We welcome bug reports, feature suggestions, and pull requests. For substantial
@@ -20,7 +20,7 @@ For a pull request, keep the change focused, add or update tests for changed
 behavior, and update the documentation when user-facing behavior or examples
 change. Include a short description of the change and the checks you ran.
 
-Development Setup
+Development setup
 -----------------
 
 The commands below use Conda and the repository's ``environment.yml``. From the
@@ -67,26 +67,24 @@ executed as part of the regular tests to catch example drift. The documentation
 build renders the notebooks with execution disabled, so notebook outputs should
 be saved in the notebook files.
 
-The model-results regression test runs the default configuration and all calibrated
-CMIP6 configurations with the ``1pctCO2`` and ``hist_ssp585`` inputs. It compares
-the current code with a previous-version baseline selected by Git ref and reports
-maximum absolute and relative differences for selected carbon and nitrogen
-diagnostics. Its output identifies the selected Git ref and its nearest tag/commit
-description. The comparison is report-only: it checks that output names and shapes
-match, but does not apply a threshold to the numerical differences. The current
-implementation uses a packed numeric linear interpolator, while earlier versions
-used SciPy's ``scipy.interpolate.interp1d``; this implementation change can cause
-numerical differences. To compare the current code with the previous release
-``v2.3.0`` and print the diagnostics locally, run:
+The regression test runs the default configuration and all 17 calibrated CMIP6
+configurations under ``1pctCO2`` and ``hist_ssp585``. Both revisions use the same
+dependencies and prepared forcing data. The default configuration uses
+ACCESS-ESM1-5 forcing. Each run covers the years with available temperature
+data, so the CESM2 historical–SSP5-8.5 run ends in 2014.
+The comparison omits legacy nitrogen outputs for carbon-only cases. All retained
+series must have matching names and shapes, finite values and identical time
+coordinates. Each simulated value must agree within an absolute difference of
+``1e-12 + 1e-9 * abs(baseline)`` in the output units. These thresholds allow small
+rounding differences and are independent of the solver tolerances.
+
+The test reports maximum absolute and relative differences for selected stocks
+and fluxes. It uses the local ``main`` branch by default. To compare against a
+specific release available in the local Git repository, run
 
 .. code-block:: bash
 
-   CNIT_BASELINE_REF=v2.3.0 python -m pytest tests/test_model_results_regression.py -q -s
-
-The test extracts the selected baseline from the local Git repository, so the tag
-or commit must be available locally. Replace ``v2.3.0`` with the tag or commit for
-the previous version you want to compare against. The documented command sets the
-baseline explicitly so the comparison is reproducible.
+   CNIT_BASELINE_REF=v2.4.0 python -m pytest tests/test_model_results_regression.py -q -s
 
 The repository-level ``notebooks/`` directory contains the notebook sources
 used by the documentation build, which stages them in a temporary Sphinx
