@@ -14,8 +14,7 @@ checkout, including when CNit is installed in editable mode.
 To run the notebook locally, download ``CMIP6_best_fitting_parameters.csv``,
 ``CMIP6_cali_forcing.nc``, and ``CMIP6_cali_target.nc`` from the `CNit Model
 Calibration and Results <https://doi.org/10.5281/zenodo.18116573>`_ and put them
-in the project-level ``data/`` directory. See :doc:`../project_info/calibration-data`
-for more about the archive.
+in the project-level ``data/`` directory.
 
 .. toctree::
    :maxdepth: 1

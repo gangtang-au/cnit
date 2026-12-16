@@ -61,8 +61,8 @@ Quick navigation
 
    → See :doc:`quickstart` for installation and basic usage.
 
-   → See :doc:`CMIP6 ESM emulation <examples/cmip6-esm>` and
-   :doc:`TRENDY DGVM emulation <examples/trendy-dgvm>` for complete workflows,
+   → See :doc:`CMIP6 ESM emulation <examples/cmip6-esm>`,
+   :doc:`TRENDY DGVM emulation <examples/trendy-dgvm>` and :doc:`O-CN ensemble emulation <examples/ocn>` for complete workflows,
    code, and outputs.
 
    → See :doc:`CNit physics API <api/cnit.physics>` for detailed process equations and parameterizations.
@@ -114,8 +114,7 @@ parameters, and class methods.
 Emulation workflows
 -------------------
 
-Explore complete CMIP6 ESM and TRENDY DGVM emulation workflows, with notebooks and
-model outputs.
+Explore the CMIP6, TRENDY and O-CN emulation notebooks.
 
 .. toctree::
    :caption: Emulation workflows
@@ -123,6 +122,7 @@ model outputs.
 
    examples/cmip6-esm
    examples/trendy-dgvm
+   examples/ocn
 
 Development
 -----------

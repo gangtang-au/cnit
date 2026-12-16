@@ -307,8 +307,8 @@ Next steps
    Continue to :doc:`quickstart` to install CNit and run your first simulation.
 
 **Browse examples:**
-   See :doc:`CMIP6 ESM emulation <examples/cmip6-esm>` and
-   :doc:`TRENDY DGVM emulation <examples/trendy-dgvm>` for common use cases and
+   See :doc:`CMIP6 ESM emulation <examples/cmip6-esm>`,
+   :doc:`TRENDY DGVM emulation <examples/trendy-dgvm>` and :doc:`O-CN ensemble emulation <examples/ocn>` for common use cases and
    analysis workflows.
 
 Further reading

@@ -151,5 +151,5 @@ Next steps
 - Read :doc:`overview` to understand the model structure
 - Browse :doc:`api/cnit.physics` for detailed process parameterizations and model API
 - See :doc:`api/cnit.configs` for configuration parameters, defaults, and inputs
-- See :doc:`CMIP6 ESM emulation <examples/cmip6-esm>` and
-  :doc:`TRENDY DGVM emulation <examples/trendy-dgvm>` for complete workflows.
+- See :doc:`CMIP6 ESM emulation <examples/cmip6-esm>`,
+  :doc:`TRENDY DGVM emulation <examples/trendy-dgvm>` and :doc:`O-CN ensemble emulation <examples/ocn>` for complete workflows.

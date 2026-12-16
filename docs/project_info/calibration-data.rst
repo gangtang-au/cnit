@@ -1,10 +1,12 @@
 Calibration data and results
 ============================
 
-The `CNit Model Calibration and Results <https://doi.org/10.5281/zenodo.18116573>`_
-dataset on Zenodo provides the calibrated parameters, input data, and calibration
-targets used by the CMIP6 ESM and TRENDY DGVM emulation examples.
+The example notebooks use calibrated parameters, forcing data and targets in
+the project-level ``data/`` directory. The calibration archive is
+`CNit Model Calibration and Results <https://doi.org/10.5281/zenodo.18116573>`_.
 
-Download the files listed in the :doc:`CMIP6 ESM emulation <../examples/cmip6-esm>`
-and :doc:`TRENDY DGVM emulation <../examples/trendy-dgvm>` pages and place them
-in the project's ``data/`` directory before running the notebooks.
+Each workflow lists the three files it uses.
+
+* :doc:`CMIP6 ESM emulation <../examples/cmip6-esm>`
+* :doc:`TRENDY DGVM emulation <../examples/trendy-dgvm>`
+* :doc:`O-CN ensemble emulation <../examples/ocn>`

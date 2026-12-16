@@ -99,7 +99,7 @@ fills missing nitrogen variables with `NaN` for the carbon-only experiments.
 ## Documentation
 
 The [CNit documentation](https://cnit.readthedocs.io/en/latest/) covers the model
-overview, quickstart, detailed physics and configuration APIs, CMIP6 ESM and TRENDY DGVM
+overview, quickstart, detailed physics and configuration APIs, CMIP6, TRENDY and O-CN
 emulation workflows, and [calibration data and results](https://doi.org/10.5281/zenodo.18116573).
 
 ## References
