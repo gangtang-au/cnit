@@ -823,11 +823,49 @@ class CarbonNitrogenCycleModel:
 
         See Also
         --------
+        :meth:`calculate_CflxNPPLPR_NflxPUdef`: Potential and realised NPP and LPR and the nitrogen uptake budget
+        :meth:`calculate_NflxPUBNF`: Plant uptake and biological nitrogen fixation from temperature change, realised NPP and uptake deficit
         :py:meth:`cnit.physics.carbon_cycle.CarbonNPPLPRCalculator.calculate`: NPP and LPR calculation
         :py:meth:`cnit.physics.nitrogen_cycle.NitrogenPUBNFCalculator.calculate_NflxPU_req_avail_def`: Nitrogen plant uptake budget
         :py:meth:`cnit.physics.effects.EffectCarbonNitrogenCouplingCalculator.calculate_eff_N_NPP`: Nitrogen effect
         """
 
+        CflxNPPLPR_NflxPUdef = self.calculate_CflxNPPLPR_NflxPUdef(
+            dT=dT,
+            CO2=CO2,
+            CflxLUrgr=CflxLUrgr,
+            cumsum_CflxLUrgr=cumsum_CflxLUrgr,
+            cumsum_CflxLUdfst=cumsum_CflxLUdfst,
+            cumsum_CflxLUafst=cumsum_CflxLUafst,
+            cumsum_CflxLUafst_decay=cumsum_CflxLUafst_decay,
+            NflxAD=NflxAD,
+            NflxFT=NflxFT,
+        )
+        NflxPUBNF = self.calculate_NflxPUBNF(
+            dT=dT,
+            CflxNPP=CflxNPPLPR_NflxPUdef["CflxNPP"],
+            NflxPUdef=CflxNPPLPR_NflxPUdef["NflxPUdef"],
+        )
+        return CflxNPPLPR_NflxPUdef | NflxPUBNF
+
+    def calculate_CflxNPPLPR_NflxPUdef(
+        self,
+        dT: pint.Quantity,
+        CO2: pint.Quantity,
+        CflxLUrgr: pint.Quantity,
+        cumsum_CflxLUrgr: pint.Quantity,
+        cumsum_CflxLUdfst: pint.Quantity,
+        cumsum_CflxLUafst: pint.Quantity,
+        cumsum_CflxLUafst_decay: pint.Quantity,
+        NflxAD: pint.Quantity,
+        NflxFT: pint.Quantity,
+    ):
+        """Calculate potential and realised NPP/LPR and the nitrogen uptake budget.
+
+        The forcing inputs match :meth:`calculate_CflxNPPLPR_NflxPUBNF`.
+        Returns carbon fluxes, nitrogen demand, availability and deficit.
+        With nitrogen disabled, the budget terms are NaN.
+        """
         # get the potential CflxNPP
         eff_CO2_NPP = self.calc_eff_CO2.calculate_eff_CO2_NPP(CO2=CO2)
         eff_dT_NPP, eff_dT_LPR = self.calc_eff_dT.calculate_eff_dT_NPPLPR(dT=dT)
@@ -878,38 +916,15 @@ class CarbonNitrogenCycleModel:
             )
             CflxNPP = CflxNPPLPR["CflxNPP"]
             CflxLPR = CflxNPPLPR["CflxLPR"]
-
-            # use the N limited CflxNPP to get real NflxPU
-            eff_dT_PU, eff_dT_BNF = self.calc_eff_dT.calculate_eff_dT_PUBNF(dT=dT)
-            eff_C_PU, eff_C_BNF = self.calc_eff_CN.calculate_eff_C_PUBNF(
-                CflxNPP=CflxNPP,
-                CflxNPP0=self.calc_npp_lpr.NPP0,
-            )
-            eff_N_PU, eff_N_BNF = self.calc_eff_CN.calculate_eff_N_PUBNF(
-                NflxPUdef=NflxPUdef
-            )
-
-            NflxPUBNF_s = self.calc_pu_bnf.calculate(
-                eff_dT_PU=eff_dT_PU,
-                eff_C_PU=eff_C_PU,
-                eff_N_PU=eff_N_PU,
-                eff_dT_BNF=eff_dT_BNF,
-                eff_C_BNF=eff_C_BNF,
-                eff_N_BNF=eff_N_BNF,
-            )
-            NflxPUBNF_s = NflxPUBNF_s | NflxPU_req_avail_def
-
         else:
             CflxNPP = CflxNPPpot
             CflxLPR = CflxLPRpot
             # Calibration reads these keys even in carbon-only runs. Broadcast
-            # one read-only NaN instead of allocating six time series.
+            # one read-only NaN instead of allocating four time series.
             inactive = Q(np.broadcast_to(np.nan, np.shape(NflxAD.m)), NflxAD.units)
-            NflxPUBNF_s = {
+            NflxPU_req_avail_def = {
                 key: inactive
                 for key in [
-                    "NflxPU",
-                    "NflxBNF",
                     "NflxPUreq",
                     "NflxPUavail",
                     "NflxPUavail_netMIN",
@@ -924,7 +939,41 @@ class CarbonNitrogenCycleModel:
             "CflxLPRpot": CflxLPRpot,
         }
 
-        return CflxNPPLPR_s | NflxPUBNF_s
+        return CflxNPPLPR_s | NflxPU_req_avail_def
+
+    def calculate_NflxPUBNF(
+        self,
+        dT: pint.Quantity,
+        CflxNPP: pint.Quantity,
+        NflxPUdef: pint.Quantity,
+    ):
+        """Calculate plant uptake and fixation from prescribed drivers.
+
+        Supply temperature change (K), realised NPP (GtC/yr) and the uptake
+        deficit (GtN/yr). Both returned fluxes are in GtN/yr and are NaN
+        when nitrogen is disabled.
+        """
+        if self.switch_N == 0:
+            inactive = Q(np.broadcast_to(np.nan, np.shape(NflxPUdef.m)), NflxPUdef.units)
+            return {"NflxPU": inactive, "NflxBNF": inactive}
+
+        eff_dT_PU, eff_dT_BNF = self.calc_eff_dT.calculate_eff_dT_PUBNF(dT=dT)
+        eff_C_PU, eff_C_BNF = self.calc_eff_CN.calculate_eff_C_PUBNF(
+            CflxNPP=CflxNPP,
+            CflxNPP0=self.calc_npp_lpr.NPP0,
+        )
+        eff_N_PU, eff_N_BNF = self.calc_eff_CN.calculate_eff_N_PUBNF(
+            NflxPUdef=NflxPUdef
+        )
+
+        return self.calc_pu_bnf.calculate(
+            eff_dT_PU=eff_dT_PU,
+            eff_C_PU=eff_C_PU,
+            eff_N_PU=eff_N_PU,
+            eff_dT_BNF=eff_dT_BNF,
+            eff_C_BNF=eff_C_BNF,
+            eff_N_BNF=eff_N_BNF,
+        )
 
     def calculate_mdl_eqm0(
         self,

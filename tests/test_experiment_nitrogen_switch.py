@@ -118,3 +118,32 @@ def test_carbon_only_equilibrium_skips_nitrogen_land_use():
         equilibrium = model.calculate_mdl_eqm0(time_step=Q(1, "yr"), **inputs)
     assert np.isfinite(equilibrium["tau_CplsP_inverse"].m)
     assert "tau_NplsP_inverse" not in equilibrium
+
+
+@pytest.mark.parametrize("enabled", [0, 1])
+def test_prescribed_uptake_drivers(enabled):
+    config = CarbonNitrogenCycleModelConfig(switch_N=Q(enabled, "1"))
+    model = CarbonNitrogenCycleModel.from_config(config)
+    inputs = dict(
+        dT=Q([0.0, 1.2], "K"),
+        CO2=Q([280, 410], "ppm"),
+        CflxLUrgr=Q([0, 0.2], "GtC/yr"),
+        cumsum_CflxLUrgr=Q([0, 1], "GtC"),
+        cumsum_CflxLUdfst=Q([0, 2], "GtC"),
+        cumsum_CflxLUafst=Q([0, 1], "GtC"),
+        cumsum_CflxLUafst_decay=Q([0, 0.5], "GtC"),
+        NflxAD=Q([0.01, 0.05], "GtN/yr"),
+        NflxFT=Q([0, 0.1], "GtN/yr"),
+    )
+    drivers = model.calculate_CflxNPPLPR_NflxPUdef(**inputs)
+    fluxes = model.calculate_NflxPUBNF(
+        inputs["dT"], drivers["CflxNPP"], drivers["NflxPUdef"]
+    )
+    assert set(fluxes) == {"NflxPU", "NflxBNF"}
+    assert drivers.keys().isdisjoint(fluxes)
+    combined = model.calculate_CflxNPPLPR_NflxPUBNF(**inputs)
+    assert combined.keys() == drivers.keys() | fluxes.keys()
+    for name, value in (drivers | fluxes).items():
+        np.testing.assert_array_equal(value.m, combined[name].to(value.units).m)
+        if name.startswith("Nflx"):
+            assert np.isfinite(value.m).all() == bool(enabled)
