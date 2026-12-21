@@ -15,6 +15,55 @@ SOLVER_RTOL = 1e-3
 EQUILIBRIUM_TOL = 1e-12
 
 
+def solve_linear_pool(time_step, initial_pool, net_inflow, tau_eff) -> np.ndarray:
+    """Solve dX/dt = net_inflow - X / tau_eff over successive intervals.
+
+    Supply a fixed positive timestep and time-first arrays of inflows and positive
+    turnover times in consistent units. Use infinite turnover time for zero
+    loss. Supply net_inflow and tau_eff with the same time axis and number
+    of dimensions. Their trailing dimensions must broadcast with each other
+    and the initial pool. For example, use (time, 1, 1) for turnover times
+    shared across an inflow grid of shape (time, lat, lon).
+
+    The trajectory includes the initial value. Two samples give one step.
+
+    Each interval uses linear inflow and a constant loss rate equal to the
+    mean of the two endpoint rates. The fraction of the initial pool that
+    survives the interval is exp(-time_step / tau_interval). The retained inflow
+    has two contributions. The starting inflow rate is multiplied by
+    coeff_constant (units of time), and the slope of the inflow rate is
+    multiplied by coeff_linear (units of time squared).
+    """
+    inflow = np.asarray(net_inflow)
+    tau = np.asarray(tau_eff)
+
+    # Average the endpoint loss rates for each interval.
+    rate = 1.0 / tau
+    with np.errstate(divide="ignore"):
+        tau_interval = 2.0 / (rate[:-1] + rate[1:])
+    decay = time_step / tau_interval
+    survival = np.exp(-decay)
+
+    # Taylor expansions avoid cancellation and include the zero-loss limit.
+    small = decay <= 1e-4
+    tau_regular = np.where(small, 0.0, tau_interval)
+    coeff_constant = tau_regular * (1 - survival)
+    coeff_linear = tau_regular * (time_step - coeff_constant)
+    coeff_constant[small] = time_step * (1 - decay[small] / 2)
+    coeff_linear[small] = 0.5 * time_step**2 * (1 - decay[small] / 3)
+
+    # Keep the two contributions separate to preserve the order of addition.
+    inflow_constant = inflow[:-1] * coeff_constant
+    inflow_linear = (np.diff(inflow, axis=0) / time_step) * coeff_linear
+
+    shape = np.broadcast_shapes(np.shape(initial_pool), inflow_constant.shape[1:])
+    pool = np.empty((len(inflow), *shape))
+    pool[0] = initial_pool
+    for i in range(len(inflow) - 1):
+        pool[i + 1] = pool[i] * survival[i] + inflow_constant[i] + inflow_linear[i]
+    return pool
+
+
 class PackedLinearInterpolator:
     """Fast vectorized linear interpolator for multiple synchronized time series.
 
