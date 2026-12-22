@@ -162,8 +162,8 @@ class CarbonTurnoverCalculator:
     terrestrial carbon cycle based on pool sizes, turnover times, and
     environmental effects. The turnover processes include:
 
-    - Litter production (cLP): Transfer from plants to litter and soil
-    - Litter decomposition (cLD): Transfer from litter to soil pool
+    - Litter production (cLP): Transfer from plants to litter
+    - Litter decomposition (cLD): Transfer from litter to soil
     - Soil respiration (cSR): Release from soil organic matter to atmosphere
 
     Each flux is controlled by pool size, baseline turnover time, and environmental
