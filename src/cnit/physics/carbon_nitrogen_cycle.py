@@ -526,7 +526,7 @@ class CarbonNitrogenCycleModel:
             - Partitioned fluxes: NflxPU2P/L/S, NflxBNF2P/L/S, NflxLP2L/S,
               NflxLD2S/M, NflxLUgrs2P/L/S
             - Derived fluxes: NflxNetMIN, NflxNetPLSM
-            - Nitrogen budget: NflxPUreq, NflxPUavail, NflxPUavail_netMIN, NflxPUdef
+            - Nitrogen budget: NflxPUreq, NflxPUavail, NflxPUdef
             - Land use: NflxLUgrs, NflxLUmin
 
         Notes
@@ -781,7 +781,6 @@ class CarbonNitrogenCycleModel:
 
             - NflxPUreq: Nitrogen required for plant uptake [GtN/yr]
             - NflxPUavail: Nitrogen available for plant uptake [GtN/yr]
-            - NflxPUavail_netMIN: N available from net mineralization [GtN/yr]
             - NflxPUdef: Nitrogen deficit for plant uptake [GtN/yr]
 
         Notes
@@ -926,14 +925,13 @@ class CarbonNitrogenCycleModel:
             CflxNPP = CflxNPPpot
             CflxLPR = CflxLPRpot
             # Calibration reads these keys even in carbon-only runs. Broadcast
-            # one read-only NaN instead of allocating four time series.
+            # one read-only NaN instead of allocating separate time series.
             inactive = Q(np.broadcast_to(np.nan, np.shape(NflxAD.m)), NflxAD.units)
             NflxPU_req_avail_def = {
                 key: inactive
                 for key in [
                     "NflxPUreq",
                     "NflxPUavail",
-                    "NflxPUavail_netMIN",
                     "NflxPUdef",
                 ]
             }
