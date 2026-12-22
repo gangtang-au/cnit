@@ -67,20 +67,14 @@ executed as part of the regular tests to catch example drift. The documentation
 build renders the notebooks with execution disabled, so notebook outputs should
 be saved in the notebook files.
 
-The regression test runs the default configuration and all 17 calibrated CMIP6
-configurations under ``1pctCO2`` and ``hist_ssp585``. Both revisions use the same
-dependencies and prepared forcing data. The default configuration uses
-ACCESS-ESM1-5 forcing. Each run covers the years with available temperature
-data, so the CESM2 historical–SSP5-8.5 run ends in 2014.
-The comparison omits legacy nitrogen outputs for carbon-only cases. All retained
-series must have matching names and shapes, finite values and identical time
-coordinates. Each simulated value must agree within an absolute difference of
-``1e-12 + 1e-9 * abs(baseline)`` in the output units. These thresholds allow small
-rounding differences and are independent of the solver tolerances.
+The regression test compares simulation results against the local ``main``
+branch by default. It uses the default configuration and calibrated CMIP6
+configurations. Small numerical differences are permitted within predefined
+tolerances. Investigate any differences that exceed these tolerances.
 
-The test reports maximum absolute and relative differences for selected stocks
-and fluxes. It uses the local ``main`` branch by default. To compare against a
-specific release available in the local Git repository, run
+The test reports maximum absolute and relative differences for selected
+pools and fluxes. To compare against a specific release available in the
+local Git repository, run
 
 .. code-block:: bash
 
