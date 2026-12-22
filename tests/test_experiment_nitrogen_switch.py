@@ -55,8 +55,8 @@ def test_carbon_only_outputs_and_mixed_experiments(model_switch, disabled_first)
 
 
 def test_frozen_nitrogen_retains_initial_pools():
-    model = CarbonNitrogenCycleModel.from_config(CarbonNitrogenCycleModelConfig())
-    model.mdl_n_cycle.switch_Npls = Q(np.zeros(4), "1")
+    config = CarbonNitrogenCycleModelConfig(switch_Npls=(0, 0, 0, 0))
+    model = CarbonNitrogenCycleModel.from_config(config)
     frozen = model.run_experiments([_experiment("frozen", 1)])
     for name in ("NplsP", "NplsL", "NplsS", "NplsM"):
         initial = getattr(model.mdl_n_cycle, name + "0")
