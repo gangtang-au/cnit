@@ -228,11 +228,11 @@ class CarbonTurnoverCalculator:
         eff_dT_cSR
             Temperature effect on soil respiration carbon turnover [dimensionless].
         eff_N_cLP
-            Carbon-nitrogen coupling effect on litter production [dimensionless].
+            Carbon-nitrogen coupling effect on litter production carbon turnover [dimensionless].
         eff_N_cLD
-            Carbon-nitrogen coupling effect on litter decomposition [dimensionless].
+            Carbon-nitrogen coupling effect on litter decomposition carbon turnover [dimensionless].
         eff_N_cSR
-            Carbon-nitrogen coupling effect on soil respiration [dimensionless].
+            Carbon-nitrogen coupling effect on soil respiration carbon turnover [dimensionless].
         eff_LU_cLP
             Land use effect on litter production carbon turnover [dimensionless].
         eff_LU_cLD

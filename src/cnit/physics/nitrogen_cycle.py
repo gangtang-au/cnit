@@ -11,7 +11,7 @@ deposition, fertilizer application, and land use change.
 - :class:`NitrogenPUBNFCalculator`: Calculates plant nitrogen uptake (PU) and biological
   nitrogen fixation (BNF) fluxes with environmental modifiers and nitrogen deficit feedbacks
 - :class:`NitrogenTurnoverCalculator`: Computes nitrogen turnover fluxes (litter production,
-  litter decomposition, soil respiration, mineral losses) based on pool sizes and turnover times
+  litter decomposition, soil respiration, mineral loss) based on pool sizes and turnover times
 - :class:`NitrogenCycleCalculator`: Handles nitrogen mass balance and flux partitioning among
   plant, litter, soil, and mineral pools using empirical allocation fractions
 - :class:`NitrogenCycleModel`: Advances the four nitrogen pools analytically over each interval
@@ -87,10 +87,10 @@ Key processes:
   fertilizer application (FT)
 - **Plant uptake (PU)**: Transfer from mineral to organic pools
 - **Organic matter turnover**: Litter production (nLP), litter decomposition (nLD),
-  soil respiration/turnover (nSR)
+  soil respiration (nSR)
 - **Mineralization**: Release of plant-available nitrogen from organic matter decomposition
   (NetMIN = nLD2M + nSR)
-- **Nitrogen losses**: Gaseous emissions and leaching from mineral pool (nLS)
+- **Mineral loss (nLS)**: Gaseous emissions and leaching from the mineral pool
 - **Land use emissions**: Nitrogen lost from organic pools (nLUgrs) and mineral pool (nLUmin)
   during land conversion
 """
@@ -471,8 +471,8 @@ class NitrogenTurnoverCalculator:
 
     - Litter production (nLP): Transfer from plants to litter
     - Litter decomposition (nLD): Transfer from litter to soil
-    - Soil nitrogen turnover (nSR): Release from soil organic matter to the mineral pool
-    - Mineral nitrogen loss (nLS): Gaseous emissions and leaching from the mineral pool
+    - Soil respiration (nSR): Release of nitrogen from soil organic matter to the mineral pool
+    - Mineral loss (nLS): Gaseous emissions and leaching from the mineral pool
 
     Each flux is controlled by pool size, baseline turnover time, and environmental
     effects including temperature, nitrogen availability, and land use change.
@@ -567,13 +567,13 @@ class NitrogenTurnoverCalculator:
         eff_dT_nLD
             Temperature effect on litter decomposition nitrogen turnover [dimensionless].
         eff_dT_nSR
-            Temperature effect on soil nitrogen turnover [dimensionless].
+            Temperature effect on soil respiration nitrogen turnover [dimensionless].
         eff_N_nLP
-            Carbon-nitrogen coupling effect on plant-to-litter turnover [dimensionless].
+            Carbon-nitrogen coupling effect on litter production nitrogen turnover [dimensionless].
         eff_N_nLD
-            Carbon-nitrogen coupling effect on litter decomposition [dimensionless].
+            Carbon-nitrogen coupling effect on litter decomposition nitrogen turnover [dimensionless].
         eff_N_nSR
-            Carbon-nitrogen coupling effect on soil nitrogen turnover [dimensionless].
+            Carbon-nitrogen coupling effect on soil respiration nitrogen turnover [dimensionless].
         eff_LU_nLP
             Land use effect on litter production nitrogen turnover [dimensionless].
         eff_LU_nLD
@@ -585,9 +585,9 @@ class NitrogenTurnoverCalculator:
         -------
             Dictionary with keys:
 
-            - NflxLP: Nitrogen flux from litter production [GtN/yr]
-            - NflxLD: Nitrogen flux from litter decomposition [GtN/yr]
-            - NflxSR: Nitrogen flux from soil respiration [GtN/yr]
+            - NflxLP: Litter production [GtN/yr]
+            - NflxLD: Litter decomposition [GtN/yr]
+            - NflxSR: Soil respiration [GtN/yr]
 
         Notes
         -----
@@ -652,7 +652,7 @@ class NitrogenTurnoverCalculator:
         -------
             Dictionary with keys:
 
-            - NflxLS: Total nitrogen loss from mineral pool [GtN/yr]
+            - NflxLS: Mineral loss [GtN/yr]
 
         Notes
         -----
@@ -717,7 +717,7 @@ class NitrogenCycleCalculator:
     - Organic matter turnover: Litter production (nLP), litter decomposition (nLD),
       and soil respiration (nSR)
     - Mineralization: Release of mineral nitrogen from organic matter decomposition
-    - Losses: Gaseous emissions and leaching (nLS)
+    - Losses: Gaseous emissions and leaching from the mineral pool (nLS)
     - Land use changes: Gross deforestation (nLUgrs) and direct mineral loss (nLUmin)
 
     Each input flux is partitioned among pools using empirically-derived fractions
@@ -857,7 +857,7 @@ class NitrogenCycleCalculator:
         NflxLD
             Litter decomposition flux [GtN/yr].
         NflxSR
-            Soil respiration flux [GtN/yr] (also called soil turnover).
+            Nitrogen mineralized during soil respiration [GtN/yr].
         NflxLS
             Nitrogen loss flux [GtN/yr].
         NflxAD
@@ -893,7 +893,7 @@ class NitrogenCycleCalculator:
         where:
 
         - :math:`nLD_{2M} = nLD \\times (1 - f_{nLD2S})` is litter decomposition to mineral
-        - :math:`nSR` is soil respiration (all assumed to mineralize)
+        - :math:`nSR` is the nitrogen mineralized during soil respiration
 
         This represents the total flux of nitrogen from organic to mineral forms,
         which is the internal source of plant-available nitrogen in the system.
@@ -971,7 +971,7 @@ class NitrogenCycleModelResult:
     """Calculator for nitrogen turnover processes.
 
     Instance of NitrogenTurnoverCalculator containing turnover time parameters
-    and methods for calculating organic matter breakdown and mineral N loss fluxes
+    and methods for calculating organic matter breakdown and mineral loss fluxes
     (nLP, nLD, nSR, nLS).
     """
 
@@ -1120,8 +1120,8 @@ class NitrogenCycleModelResult:
             - NflxFT: Fertilizer application [GtN/yr]
             - NflxLP: Litter production [GtN/yr]
             - NflxLD: Litter decomposition [GtN/yr]
-            - NflxSR: Soil respiration (soil turnover) [GtN/yr]
-            - NflxLS: Mineral nitrogen losses [GtN/yr]
+            - NflxSR: Soil respiration [GtN/yr]
+            - NflxLS: Mineral loss [GtN/yr]
             - NflxLUgrs: Gross land use emissions [GtN/yr]
             - NflxLUmin: Land use mineral nitrogen losses [GtN/yr]
 
@@ -1164,7 +1164,7 @@ class NitrogenCycleModelResult:
         where:
 
         - :math:`nLD2M = nLD \\times (1 - f_{nLD2S})` is litter decomposition to mineral
-        - :math:`nSR` is soil respiration (all assumed to mineralize)
+        - :math:`nSR` is the nitrogen mineralized during soil respiration
 
         This represents the total flux of nitrogen from organic to mineral forms,
         which is the internal source of plant-available nitrogen in the system.
@@ -1241,7 +1241,7 @@ class NitrogenCycleModel:
 
     Instance of NitrogenTurnoverCalculator containing turnover time parameters
     (tau_NplsP, tau_NplsL, tau_NplsS, tau_NplsM) and methods for calculating
-    organic matter breakdown and mineral N loss fluxes based on pool sizes and
+    organic matter breakdown and mineral loss fluxes based on pool sizes and
     environmental effects.
     """
 
