@@ -9,30 +9,39 @@ and this project adheres to `Semantic Versioning <https://semver.org/spec/v2.0.0
 Version 2.5.0 (unreleased)
 --------------------------
 
+**Added**
+
+* Carbon and nitrogen cycle results now include interval-average turnover
+  rates for active pools.
+
 **Changed**
 
-* Carbon-only simulations no longer report nitrogen variables. When combined
-  with nitrogen-enabled simulations, their missing nitrogen values appear
-  as NaN.
-* Simulations must start in the year represented by the prescribed initial
-  stocks.
-* Equilibrium initialisation and direct land-use flux calculations now
-  require an explicit time step.
-* Initial carbon and nitrogen stocks, turnover times and initial net primary
-  production must be strictly positive.
-* CNit now checks that the nitrogen cycle setting, land-use settings and parameters
-  for selecting CO₂ and temperature responses are within their valid ranges.
+* CNit now solves all seven pools analytically, achieving an approximately
+  fourfold speedup over v2.4.0 in the CMIP6 regression benchmark. Transfers
+  between pools use interval-average turnover to conserve mass.
+* Carbon-only simulations omit nitrogen variables. When combined with
+  nitrogen-enabled simulations, their nitrogen values appear as NaN.
+* Configurations require the documented units, valid switches and response
+  methods, and strictly positive initial pool sizes, turnover times and
+  initial NPP.
+* Simulations must start at the model initialisation time. Equilibrium
+  initialisation and direct land-use flux calculations require an explicit
+  time step.
+
+**Removed**
+
+* Removed ``SolveError`` and the methods that calculated rates of change
+  in carbon and nitrogen pools for ``scipy.integrate.solve_ivp()``.
 
 **Fixed**
 
-* Net carbon and nitrogen fluxes are now expressed as annual rates even
-  when the simulation time step differs from one year.
-* Equilibrium initialisation now uses the specified time step to calculate
-  cumulative land-use effects.
-* At zero sensitivity, the rectangular hyperbolic CO₂ fertilisation response
-  now leaves net primary production unchanged.
-* Equilibrium initialisation no longer replaces invalid litter turnover
-  times with 99.99 years.
+* CNit now reports net carbon and nitrogen fluxes as annual rates
+  regardless of the time step.
+* Equilibrium initialisation now uses the specified time step for cumulative
+  land-use effects and no longer replaces invalid litter turnover times
+  with 99.99 years.
+* At zero sensitivity, the rectangular hyperbolic CO₂ response now leaves
+  NPP unchanged.
 
 Version 2.4.0 (2026-11-01)
 --------------------------
