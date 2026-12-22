@@ -346,7 +346,9 @@ class CarbonNitrogenCycleModelConfig:
        * - ``frc_cLP2L``
          - 0.7
          - dimensionless
-         - Fraction of litter production retained in litter; the remainder goes directly to soil.
+         - Fraction of litter production carbon retained in the litter pool at the end
+           of a timestep. The remainder enters the soil pool through rapid decomposition
+           within the same timestep.
 
        * - ``frc_cLD2S``
          - 0.3
@@ -505,8 +507,9 @@ class CarbonNitrogenCycleModelConfig:
        * - ``frc_nLP2L``
          - 0.7
          - dimensionless
-         - Fraction of litter production nitrogen retained in litter; the remainder goes directly
-           to soil.
+         - Fraction of litter production nitrogen retained in the litter pool at the end
+           of a timestep. The remainder enters the soil pool through rapid decomposition
+           within the same timestep.
 
        * - ``frc_nLD2S``
          - 0.3
