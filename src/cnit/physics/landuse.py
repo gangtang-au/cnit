@@ -600,8 +600,8 @@ class LanduseCalculator:
 
         # Physical ranges for these parameters are checked by the model config.
         # This calculation path only converts them to the units used below.
-        frc_rgr = float(self.frc_rgr.to("1").m)
-        tau_rgr = float(self.tau_rgr.to("yr").m)
+        frc_rgr = float(self.frc_rgr.m)
+        tau_rgr = float(self.tau_rgr.m)
         frc_afst_decay = 1 - frc_rgr
 
         length_input = net_flux_a.size

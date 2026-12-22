@@ -29,8 +29,8 @@ class CarbonNitrogenCycleModelConfig:
     load values from a calibration table with :meth:`from_parameter_csv`. Unspecified
     parameters retain their defaults.
 
-    Quantity fields require dimensionally compatible units. The units shown in the
-    parameter tables are recommended units; equivalent units are accepted. On creation,
+    Use the units shown in the parameter tables. Unit aliases are accepted.
+    Convert scaled units before creating the configuration. On creation,
     the config checks that all numeric parameters are finite, along with fraction
     ranges, allocation sums, and strictly positive NPP0, turnover times and initial pools.
 
@@ -1240,7 +1240,7 @@ class CarbonNitrogenCycleModelConfig:
         )
         fractions = {}
         for name in fraction_names:
-            value = float(getattr(self, name).to("1").m)
+            value = float(getattr(self, name).m)
             if not 0 <= value <= 1:
                 raise ValueError(f"{name} must be finite and between 0 and 1.")
             fractions[name] = value

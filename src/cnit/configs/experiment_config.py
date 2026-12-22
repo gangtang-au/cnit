@@ -26,7 +26,7 @@ class CarbonNitrogenCycleExperimentConfig:
 
         from cnit import CNitExpConfig
 
-    Field validators check unit compatibility. On construction, the config checks that
+    Field validators require the documented units. On construction, the config checks that
     ``time_axis`` has at least two finite, strictly increasing, evenly spaced
     coordinates and that every input series has exactly the same shape as the axis
     and contains only finite values. This includes unused input series: supply finite
@@ -142,9 +142,9 @@ class CarbonNitrogenCycleExperimentConfig:
     def __attrs_post_init__(self) -> None:
         """Check time-axis regularity, input-series lengths and finite values.
 
-        Field validators check unit compatibility before this method runs.
+        Field validators require the documented units before this method runs.
         """
-        time_values = np.asarray(self.time_axis.to("yr").m, dtype=float)
+        time_values = np.asarray(self.time_axis.m, dtype=float)
         if time_values.ndim != 1 or time_values.size < 2:
             raise ValueError(
                 "time_axis must be one-dimensional with at least two points."

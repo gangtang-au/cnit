@@ -1,7 +1,6 @@
 """Switch validation helpers."""
 
 from typing import Any, Callable, Optional
-
 import numpy as np
 
 
@@ -15,7 +14,7 @@ def check_binary_switches(
     def validate(instance, attribute, value):
         name = attribute.name
         if expected_length is None:
-            value = value.to("1").m
+            value = value.m
         elif not isinstance(value, (list, tuple, np.ndarray)):
             raise TypeError(f"{name} must be a sequence of binary switches.")
 
@@ -37,7 +36,7 @@ def check_blend_method(upper: int) -> Callable[[Any, Any, Any], None]:
     """Validate a dimensionless scalar selecting or blending response functions."""
 
     def validate(instance, attribute, value):
-        method = value.to("1").m
+        method = value.m
         if np.ndim(method) != 0 or not 0 <= method <= upper:
             raise ValueError(
                 f"{attribute.name} must be a scalar between 0 and {upper} inclusive."

@@ -145,6 +145,14 @@ def test_model_config_validates_parameter_units_in_field_validator():
         CarbonNitrogenCycleModelConfig.from_dict({"tau_CplsP": Q(10, "GtC")})
 
 
+@pytest.mark.parametrize(
+    "name, unit", [("tau_CplsP", "day"), ("NplsM0", "MtN"), ("frc_NPP2P", "percent")]
+)
+def test_model_config_rejects_scaled_units(name, unit):
+    with pytest.raises(ValueError, match=name):
+        CarbonNitrogenCycleModelConfig.from_dict({name: Q(1, unit)})
+
+
 def test_from_config_propagates_parameters_to_model_components():
     config = CarbonNitrogenCycleModelConfig()
 

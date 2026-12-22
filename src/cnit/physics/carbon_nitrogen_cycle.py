@@ -467,6 +467,9 @@ class CarbonNitrogenCycleModel:
         5. Solves nitrogen cycle with carbon-driven demand (if nitrogen cycle exists)
         6. Returns combined results
 
+        Supply inputs in the units below. The solvers use magnitudes directly
+        and assume dimensionless effects are expressed in units of ``1``.
+
         Parameters
         ----------
         time_axis

@@ -279,52 +279,10 @@ class CarbonTurnoverCalculator:
         dynamics at baseline conditions, with multiplicative effects from environmental
         factors.
         """
-        result = self.calculate_numeric(
-            CplsP_GtC=CplsP.to("GtC").m,
-            CplsL_GtC=CplsL.to("GtC").m,
-            CplsS_GtC=CplsS.to("GtC").m,
-            tau_CplsP_yr=self.tau_CplsP.to("yr").m,
-            tau_CplsL_yr=self.tau_CplsL.to("yr").m,
-            tau_CplsS_yr=self.tau_CplsS.to("yr").m,
-            eff_dT_cLP=eff_dT_cLP.to("1").m,
-            eff_dT_cLD=eff_dT_cLD.to("1").m,
-            eff_dT_cSR=eff_dT_cSR.to("1").m,
-            eff_N_cLP=eff_N_cLP.to("1").m,
-            eff_N_cLD=eff_N_cLD.to("1").m,
-            eff_N_cSR=eff_N_cSR.to("1").m,
-            eff_LU_cLP=eff_LU_cLP.to("1").m,
-            eff_LU_cLD=eff_LU_cLD.to("1").m,
-            eff_LU_cSR=eff_LU_cSR.to("1").m,
-        )
-        return {key: Q(v, "GtC/yr") for key, v in result.items()}
-
-    def calculate_numeric(
-        self,
-        CplsP_GtC: float,
-        CplsL_GtC: float,
-        CplsS_GtC: float,
-        tau_CplsP_yr: float,
-        tau_CplsL_yr: float,
-        tau_CplsS_yr: float,
-        eff_dT_cLP: float,
-        eff_dT_cLD: float,
-        eff_dT_cSR: float,
-        eff_N_cLP: float,
-        eff_N_cLD: float,
-        eff_N_cSR: float,
-        eff_LU_cLP: float,
-        eff_LU_cLD: float,
-        eff_LU_cSR: float,
-    ) -> Dict[str, float]:
-        """Compute turnover fluxes for scalar or array inputs without Pint.
-
-        Use GtC for stocks, years for turnover times and GtC/yr for fluxes.
-        Effects and allocation fractions are dimensionless.
-        """
         return {
-            "CflxLP": CplsP_GtC / tau_CplsP_yr * eff_dT_cLP * eff_N_cLP * eff_LU_cLP,
-            "CflxLD": CplsL_GtC / tau_CplsL_yr * eff_dT_cLD * eff_N_cLD * eff_LU_cLD,
-            "CflxSR": CplsS_GtC / tau_CplsS_yr * eff_dT_cSR * eff_N_cSR * eff_LU_cSR,
+            "CflxLP": CplsP / self.tau_CplsP * eff_dT_cLP * eff_N_cLP * eff_LU_cLP,
+            "CflxLD": CplsL / self.tau_CplsL * eff_dT_cLD * eff_N_cLD * eff_LU_cLD,
+            "CflxSR": CplsS / self.tau_CplsS * eff_dT_cSR * eff_N_cSR * eff_LU_cSR,
         }
 
 
@@ -736,7 +694,7 @@ class CarbonCycleModelResult:
 
         extra_var = {"CplsPLS": state["CplsP"] + state["CplsL"] + state["CplsS"]}
         extra_var["CflxNetPLS"] = Q(
-            np.gradient(extra_var["CplsPLS"].m, time.to("yr").m), "GtC/yr"
+            np.gradient(extra_var["CplsPLS"].m, time.m), "GtC/yr"
         )
 
         return make_dataset_from_var_dict({**state, **flux, **extra_var}, time)
@@ -857,6 +815,9 @@ class CarbonCycleModel:
         time axis. Pass mean turnover rates between pools within each interval.
         Report instantaneous fluxes at the output timestamps.
 
+        Supply inputs in the units below. The solvers use magnitudes directly
+        and assume dimensionless effects are expressed in units of ``1``.
+
         Parameters
         ----------
         time_axis
@@ -908,56 +869,52 @@ class CarbonCycleModel:
         Frozen pools retain their initial size and skip integration.
         """
 
-        t_eval = time_axis.to("yr").m
-        time0 = self.time0.to("yr").m
+        t_eval = time_axis.m
+        time0 = self.time0.m
         if t_eval[0] != time0:
             raise ValueError(f"time_axis must start at time0: {t_eval[0]} != {time0}")
 
         time_step = t_eval[1] - t_eval[0]
         turnover = self.calc_c_turnover
         cycle = self.calc_c_cycle
-        frc_cLP2L = cycle.frc_cLP2L.to("1").m
-        frc_cLD2S = cycle.frc_cLD2S.to("1").m
+        frc_cLP2L = cycle.frc_cLP2L.m
+        frc_cLD2S = cycle.frc_cLD2S.m
 
         # Influx excluding turnover [GtC/yr].
-        CflxNPP = CflxNPP_s.to("GtC/yr").m
+        CflxNPP = CflxNPP_s.m
         CflxNPP2P, CflxNPP2L, CflxNPP2S = calculate_allocation(
-            CflxNPP, cycle.frc_NPP2P.to("1").m, cycle.frc_NPP2L.to("1").m
+            CflxNPP, cycle.frc_NPP2P.m, cycle.frc_NPP2L.m
         )
 
-        CflxLUgrs = CflxLUgrs_s.to("GtC/yr").m
+        CflxLUgrs = CflxLUgrs_s.m
         CflxLUgrs2P, CflxLUgrs2L, CflxLUgrs2S = calculate_allocation(
-            CflxLUgrs, cycle.frc_cLUgrs2P.to("1").m, cycle.frc_cLUgrs2L.to("1").m
+            CflxLUgrs, cycle.frc_cLUgrs2P.m, cycle.frc_cLUgrs2L.m
         )
 
         plant_active, litter_active, soil_active = self.switch_Cpls
-        CplsP0 = self.CplsP0.to("GtC").m
-        CplsL0 = self.CplsL0.to("GtC").m
-        CplsS0 = self.CplsS0.to("GtC").m
+        CplsP0 = self.CplsP0.m
+        CplsL0 = self.CplsL0.m
+        CplsS0 = self.CplsS0.m
 
         # Turnover fluxes used for integration are interval averages.
         if plant_active:
             with np.errstate(divide="ignore"):
-                tau_CplsP_eff = turnover.tau_CplsP.to("yr").m / (
-                    eff_dT_cLP_s.to("1").m
-                    * eff_N_cLP_s.to("1").m
-                    * eff_LU_cLP_s.to("1").m
+                tau_CplsP_eff = turnover.tau_CplsP.m / (
+                    eff_dT_cLP_s.m * eff_N_cLP_s.m * eff_LU_cLP_s.m
                 )
             CplsP, CflxLP = solve_linear_pool(
                 time_step,
                 CplsP0,
                 tau_CplsP_eff,
-                influx_nonturnover=CflxNPP2P - CflxLPR_s.to("GtC/yr").m - CflxLUgrs2P,
+                influx_nonturnover=CflxNPP2P - CflxLPR_s.m - CflxLUgrs2P,
             )
         else:
             CplsP = np.full(t_eval.shape, CplsP0, dtype=float)
 
         if litter_active:
             with np.errstate(divide="ignore"):
-                tau_CplsL_eff = turnover.tau_CplsL.to("yr").m / (
-                    eff_dT_cLD_s.to("1").m
-                    * eff_N_cLD_s.to("1").m
-                    * eff_LU_cLD_s.to("1").m
+                tau_CplsL_eff = turnover.tau_CplsL.m / (
+                    eff_dT_cLD_s.m * eff_N_cLD_s.m * eff_LU_cLD_s.m
                 )
             CplsL, CflxLD = solve_linear_pool(
                 time_step,
@@ -971,10 +928,8 @@ class CarbonCycleModel:
 
         if soil_active:
             with np.errstate(divide="ignore"):
-                tau_CplsS_eff = turnover.tau_CplsS.to("yr").m / (
-                    eff_dT_cSR_s.to("1").m
-                    * eff_N_cSR_s.to("1").m
-                    * eff_LU_cSR_s.to("1").m
+                tau_CplsS_eff = turnover.tau_CplsS.m / (
+                    eff_dT_cSR_s.m * eff_N_cSR_s.m * eff_LU_cSR_s.m
                 )
             CplsS, _ = solve_linear_pool(
                 time_step,

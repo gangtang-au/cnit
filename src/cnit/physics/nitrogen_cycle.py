@@ -620,52 +620,10 @@ class NitrogenTurnoverCalculator:
         dynamics at baseline conditions, with multiplicative effects from environmental
         factors.
         """
-        result = self.calculate_nLPLDSR_numeric(
-            NplsP_GtN=NplsP.to("GtN").m,
-            NplsL_GtN=NplsL.to("GtN").m,
-            NplsS_GtN=NplsS.to("GtN").m,
-            tau_NplsP_yr=self.tau_NplsP.to("yr").m,
-            tau_NplsL_yr=self.tau_NplsL.to("yr").m,
-            tau_NplsS_yr=self.tau_NplsS.to("yr").m,
-            eff_dT_nLP=eff_dT_nLP.to("1").m,
-            eff_dT_nLD=eff_dT_nLD.to("1").m,
-            eff_dT_nSR=eff_dT_nSR.to("1").m,
-            eff_N_nLP=eff_N_nLP.to("1").m,
-            eff_N_nLD=eff_N_nLD.to("1").m,
-            eff_N_nSR=eff_N_nSR.to("1").m,
-            eff_LU_nLP=eff_LU_nLP.to("1").m,
-            eff_LU_nLD=eff_LU_nLD.to("1").m,
-            eff_LU_nSR=eff_LU_nSR.to("1").m,
-        )
-        return {key: Q(v, "GtN/yr") for key, v in result.items()}
-
-    def calculate_nLPLDSR_numeric(
-        self,
-        NplsP_GtN: float,
-        NplsL_GtN: float,
-        NplsS_GtN: float,
-        tau_NplsP_yr: float,
-        tau_NplsL_yr: float,
-        tau_NplsS_yr: float,
-        eff_dT_nLP: float,
-        eff_dT_nLD: float,
-        eff_dT_nSR: float,
-        eff_N_nLP: float,
-        eff_N_nLD: float,
-        eff_N_nSR: float,
-        eff_LU_nLP: float,
-        eff_LU_nLD: float,
-        eff_LU_nSR: float,
-    ) -> Dict[str, float]:
-        """Compute turnover fluxes for scalar or array inputs without Pint.
-
-        Use GtN for stocks, years for turnover times and GtN/yr for fluxes.
-        Effects and allocation fractions are dimensionless.
-        """
         return {
-            "NflxLP": NplsP_GtN / tau_NplsP_yr * eff_dT_nLP * eff_N_nLP * eff_LU_nLP,
-            "NflxLD": NplsL_GtN / tau_NplsL_yr * eff_dT_nLD * eff_N_nLD * eff_LU_nLD,
-            "NflxSR": NplsS_GtN / tau_NplsS_yr * eff_dT_nSR * eff_N_nSR * eff_LU_nSR,
+            "NflxLP": NplsP / self.tau_NplsP * eff_dT_nLP * eff_N_nLP * eff_LU_nLP,
+            "NflxLD": NplsL / self.tau_NplsL * eff_dT_nLD * eff_N_nLD * eff_LU_nLD,
+            "NflxSR": NplsS / self.tau_NplsS * eff_dT_nSR * eff_N_nSR * eff_LU_nSR,
         }
 
     def calculate_nLS(
@@ -1246,7 +1204,7 @@ class NitrogenCycleModelResult:
         extra_var = {"NplsPLS": state["NplsP"] + state["NplsL"] + state["NplsS"]}
         extra_var["NplsPLSM"] = extra_var["NplsPLS"] + state["NplsM"]
         extra_var["NflxNetPLSM"] = Q(
-            np.gradient(extra_var["NplsPLSM"].m, time.to("yr").m), "GtN/yr"
+            np.gradient(extra_var["NplsPLSM"].m, time.m), "GtN/yr"
         )
 
         return make_dataset_from_var_dict({**state, **flux, **extra_var}, time)
@@ -1387,6 +1345,9 @@ class NitrogenCycleModel:
         evenly spaced time axis. Transfer interval-average turnover between
         pools and report instantaneous fluxes at the output timestamps.
 
+        Supply inputs in the units below. The solvers use magnitudes directly
+        and assume dimensionless effects are expressed in units of ``1``.
+
         Parameters
         ----------
         time_axis
@@ -1459,8 +1420,8 @@ class NitrogenCycleModel:
         initial size and skip integration.
         """
 
-        t_eval = time_axis.to("yr").m
-        time0 = self.time0.to("yr").m
+        t_eval = time_axis.m
+        time0 = self.time0.m
         if t_eval[0] != time0:
             raise ValueError(f"time_axis must start at time0: {t_eval[0]} != {time0}")
 
@@ -1468,31 +1429,29 @@ class NitrogenCycleModel:
         turnover = self.calc_n_turnover
         cycle = self.calc_n_cycle
         plant_active, litter_active, soil_active, mineral_active = self.switch_Npls
-        frc_nLP2L = cycle.frc_nLP2L.to("1").m
-        frc_nLD2S = cycle.frc_nLD2S.to("1").m
+        frc_nLP2L = cycle.frc_nLP2L.m
+        frc_nLD2S = cycle.frc_nLD2S.m
 
         # Influx excluding turnover [GtN/yr].
-        NflxPU = NflxPU_s.to("GtN/yr").m
+        NflxPU = NflxPU_s.m
         NflxPU2P, NflxPU2L, NflxPU2S = calculate_allocation(
-            NflxPU, cycle.frc_PU2P.to("1").m, cycle.frc_PU2L.to("1").m
+            NflxPU, cycle.frc_PU2P.m, cycle.frc_PU2L.m
         )
-        NflxBNF = NflxBNF_s.to("GtN/yr").m
+        NflxBNF = NflxBNF_s.m
         NflxBNF2P, NflxBNF2L, NflxBNF2S = calculate_allocation(
-            NflxBNF, cycle.frc_BNF2P.to("1").m, cycle.frc_BNF2L.to("1").m
+            NflxBNF, cycle.frc_BNF2P.m, cycle.frc_BNF2L.m
         )
-        NflxLUgrs = NflxLUgrs_s.to("GtN/yr").m
+        NflxLUgrs = NflxLUgrs_s.m
         NflxLUgrs2P, NflxLUgrs2L, NflxLUgrs2S = calculate_allocation(
-            NflxLUgrs, cycle.frc_nLUgrs2P.to("1").m, cycle.frc_nLUgrs2L.to("1").m
+            NflxLUgrs, cycle.frc_nLUgrs2P.m, cycle.frc_nLUgrs2L.m
         )
 
-        NplsP0 = self.NplsP0.to("GtN").m
+        NplsP0 = self.NplsP0.m
         # Turnover fluxes used for integration are interval averages.
         if plant_active:
             with np.errstate(divide="ignore"):
-                tau_NplsP_eff = turnover.tau_NplsP.to("yr").m / (
-                    eff_dT_nLP_s.to("1").m
-                    * eff_N_nLP_s.to("1").m
-                    * eff_LU_nLP_s.to("1").m
+                tau_NplsP_eff = turnover.tau_NplsP.m / (
+                    eff_dT_nLP_s.m * eff_N_nLP_s.m * eff_LU_nLP_s.m
                 )
             NplsP, NflxLP = solve_linear_pool(
                 time_step,
@@ -1503,13 +1462,11 @@ class NitrogenCycleModel:
         else:
             NplsP = np.full(t_eval.shape, NplsP0, dtype=float)
 
-        NplsL0 = self.NplsL0.to("GtN").m
+        NplsL0 = self.NplsL0.m
         if litter_active:
             with np.errstate(divide="ignore"):
-                tau_NplsL_eff = turnover.tau_NplsL.to("yr").m / (
-                    eff_dT_nLD_s.to("1").m
-                    * eff_N_nLD_s.to("1").m
-                    * eff_LU_nLD_s.to("1").m
+                tau_NplsL_eff = turnover.tau_NplsL.m / (
+                    eff_dT_nLD_s.m * eff_N_nLD_s.m * eff_LU_nLD_s.m
                 )
             NplsL, NflxLD = solve_linear_pool(
                 time_step,
@@ -1521,13 +1478,11 @@ class NitrogenCycleModel:
         else:
             NplsL = np.full(t_eval.shape, NplsL0, dtype=float)
 
-        NplsS0 = self.NplsS0.to("GtN").m
+        NplsS0 = self.NplsS0.m
         if soil_active:
             with np.errstate(divide="ignore"):
-                tau_NplsS_eff = turnover.tau_NplsS.to("yr").m / (
-                    eff_dT_nSR_s.to("1").m
-                    * eff_N_nSR_s.to("1").m
-                    * eff_LU_nSR_s.to("1").m
+                tau_NplsS_eff = turnover.tau_NplsS.m / (
+                    eff_dT_nSR_s.m * eff_N_nSR_s.m * eff_LU_nSR_s.m
                 )
             NplsS, NflxSR = solve_linear_pool(
                 time_step,
@@ -1539,21 +1494,18 @@ class NitrogenCycleModel:
         else:
             NplsS = np.full(t_eval.shape, NplsS0, dtype=float)
 
-        NplsM0 = self.NplsM0.to("GtN").m
+        NplsM0 = self.NplsM0.m
         if mineral_active:
-            frc_nLSgas = turnover.frc_nLSgas.to("1").m
+            frc_nLSgas = turnover.frc_nLSgas.m
             with np.errstate(divide="ignore"):
-                tau_NplsM_eff = turnover.tau_NplsM.to("yr").m / (
-                    frc_nLSgas * eff_dT_nLSgas_s.to("1").m + (1 - frc_nLSgas)
+                tau_NplsM_eff = turnover.tau_NplsM.m / (
+                    frc_nLSgas * eff_dT_nLSgas_s.m + (1 - frc_nLSgas)
                 )
             NplsM, _ = solve_linear_pool(
                 time_step,
                 NplsM0,
                 tau_NplsM_eff,
-                influx_nonturnover=NflxAD_s.to("GtN/yr").m
-                + NflxFT_s.to("GtN/yr").m
-                - NflxPU
-                - NflxLUmin_s.to("GtN/yr").m,
+                influx_nonturnover=NflxAD_s.m + NflxFT_s.m - NflxPU - NflxLUmin_s.m,
                 influx_turnover=NflxLD * (1 - frc_nLD2S) + NflxSR,
             )
         else:

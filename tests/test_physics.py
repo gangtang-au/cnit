@@ -36,7 +36,7 @@ def test_carbon_balance(land_use):
     )
     modifiers = effects("C")
     modifiers["eff_dT_cSR_s"] = Q(np.zeros(3), "1")
-    npp = Q([55.0, 50.0, 60.0], "GtC/yr").to("MtC/day")
+    npp = Q([55.0, 50.0, 60.0], "GtC/yr")
     result = model.run(
         Q([1850, 1850.5, 1851], "yr"),
         npp,
@@ -56,7 +56,7 @@ def test_carbon_balance(land_use):
 def nitrogen_run(model, land_use=0.0):
     # Disable mineral losses to isolate the external nitrogen budget.
     def flux(values):
-        return Q(np.broadcast_to(values, (3,)), "GtN/yr").to("MtN/day")
+        return Q(np.broadcast_to(values, (3,)), "GtN/yr")
 
     return model.run(
         Q([1850, 1850.5, 1851], "yr"),
@@ -128,25 +128,30 @@ def test_turnover_arrays_use_current_times_in_years(element):
     )
     calculate = calc.calculate if element == "C" else calc.calculate_nLPLDSR
     stock = np.array([5.0, 10.0])
-    for days in (365.25, 730.5):
-        setattr(calc, f"tau_{element}plsP", Q(days, "day"))
-        stocks = Q(stock, f"Gt{element}").to(f"Mt{element}")
-        values = calculate(stocks, stocks, stocks, *([Q(100, "percent")] * 9))
-        flux = values[f"{element}flxLP"]
-        np.testing.assert_allclose(
-            flux.to(f"Gt{element}/yr").m, stock / Q(days, "day").to("yr").m
+    with pytest.raises(ValueError, match="requires units of yr"):
+        setattr(calc, f"tau_{element}plsP", Q(365.25, "day"))
+
+    for years in (1, 2):
+        setattr(calc, f"tau_{element}plsP", Q(years, "yr"))
+        stocks = Q(stock, f"Gt{element}")
+        values = calculate(stocks, stocks, stocks, *([Q(1, "1")] * 9))
+        assert all(
+            value.units == Q(1, f"Gt{element}/yr").units for value in values.values()
         )
+        np.testing.assert_allclose(values[f"{element}flxLP"].m, stock / years)
 
 
 @pytest.mark.parametrize(
     "factory, name",
     [(CarbonCycleCalculator, "frc_NPP2P"), (NitrogenCycleCalculator, "frc_PU2P")],
 )
-def test_fraction_units_are_preserved_and_converted_for_calculation(factory, name):
-    calc = factory(**{name: Q(50, "percent")})
-    assert getattr(calc, name).units == Q(1, "percent").units
-    setattr(calc, name, Q(25, "percent"))
-    assert getattr(calc, name).m == 25
+def test_fraction_requires_unscaled_dimensionless_units(factory, name):
+    with pytest.raises(ValueError, match=name):
+        factory(**{name: Q(50, "percent")})
+    calc = factory(**{name: Q(0.5, "1")})
+    with pytest.raises(ValueError, match=name):
+        setattr(calc, name, Q(25, "percent"))
+    setattr(calc, name, Q(25, "percent").to("1"))
     plant, _, _ = calculate_allocation(Q(4, "GtC/yr"), getattr(calc, name), Q(0, "1"))
     assert plant == Q(1, "GtC/yr")
     with pytest.raises(pint.DimensionalityError):

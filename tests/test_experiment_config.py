@@ -6,7 +6,6 @@ import pytest
 
 from cnit import CNitExpConfig, Q
 
-
 FORCING_UNITS = {
     "dT_s": "K",
     "CO2_s": "ppm",
@@ -47,3 +46,23 @@ def test_accepts_finite_forcing_and_unused_nonzero_placeholders():
     )
     assert config.CemsLUgrs_s.m.tolist() == [1, 2, 3]
     assert config.NflxAD_s.m.tolist() == [1, 2, 3]
+
+
+@pytest.mark.parametrize(
+    "name, unit",
+    [
+        ("time_axis", "day"),
+        ("CO2_s", "ppb"),
+        ("CemsLUgrs_s", "MtC/yr"),
+        ("NflxAD_s", "GtN/day"),
+    ],
+)
+def test_forcing_requires_documented_units(name, unit):
+    config = experiment()
+    with pytest.raises(ValueError, match=name):
+        evolve(config, **{name: getattr(config, name).to(unit)})
+
+
+def test_experiment_accepts_pint_unit_alias():
+    config = evolve(experiment(), dT_s=Q([0, 1, 2], "kelvin"))
+    assert config.dT_s.units == Q(1, "K").units
