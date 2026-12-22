@@ -582,8 +582,6 @@ class LanduseCalculator:
         gross_flux_a = np.array(gross_flux.to(unit).m, dtype=float, copy=True)
 
         time_step = float(time_step.to("yr").m)
-        if not np.isfinite(time_step) or time_step <= 0:
-            raise ValueError("time_step must be finite and positive.")
 
         # Physical ranges for these parameters are checked by the model config.
         # This calculation path only converts them to the units used below.
