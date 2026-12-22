@@ -38,9 +38,13 @@ pip install cnit
 
 ## Quick Start
 
-This example runs CNit with simple annual input series. See the
-[Quickstart Guide](https://cnit.readthedocs.io/en/latest/quickstart.html) for installation
-options, a notebook version, and further explanation.
+The example below runs CNit with annual input series using `model.run()`.
+When calling this method directly, use the units shown below. We recommend
+`model.run_experiments()` for most applications because the experiment
+configuration checks input units before the simulation.
+
+For installation options and a step-by-step walkthrough of the example in a
+Jupyter notebook, see the [Quickstart Guide](https://cnit.readthedocs.io/en/latest/quickstart.html).
 
 ```python
 import numpy as np
