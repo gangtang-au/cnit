@@ -39,8 +39,8 @@ deposition, fertilizer application, and land use change.
        PUdef = PUreq - PUavail
 
    where nitrogen requirement (PUreq) is based on NPP and stoichiometric N: C ratios, and
-   nitrogen availability (PUavail) comes from mineralization and external inputs. This
-   deficit drives compensatory responses in plant uptake efficiency and biological fixation.
+   nitrogen availability (PUavail) combines estimated net mineralization and atmospheric
+   deposition. The deficit drives compensatory responses in plant uptake efficiency and biological fixation.
 
 4. **Mineralization**: The mineral pool receives the mean nitrogen released
    by litter and soil over each interval. Reported mineralization uses the
@@ -292,7 +292,7 @@ class NitrogenPUBNFCalculator:
         This method diagnoses the nitrogen budget specifically for plant uptake by
         comparing the nitrogen required for plant uptake (based on stoichiometric
         requirements for NPP) with the nitrogen available for plant uptake (from
-        mineralization and external inputs). The plant uptake deficit determines
+        estimated net mineralization and atmospheric deposition). The deficit determines
         whether plants have sufficient nitrogen to support their carbon uptake and
         is used to calculate feedback effects on various carbon-nitrogen processes.
 
@@ -315,8 +315,8 @@ class NitrogenPUBNFCalculator:
             from anthropogenic and natural sources. All deposition is assumed to be
             immediately available for plant uptake.
         NflxFT
-            Nitrogen fertilizer flux [GtN/yr]. Direct fertilizer application
-            (currently not used in calculation but included for future extension).
+            Nitrogen fertilizer flux [GtN/yr]. Fertilizer enters the mineral pool
+            balance separately and is excluded from the uptake budget.
         dT
             Temperature change relative to reference [K]. Used to calculate
             temperature-dependent mineralization.
@@ -338,10 +338,10 @@ class NitrogenPUBNFCalculator:
 
         .. math::
 
-            PUreq = NPPpot \\times NCratio
+            PUreq = NPP_{potential} \\times NCratio_{PUreq}
 
-        where :math:`NPPpot` is the potential NPP (calculated without nitrogen
-        limitation) and :math:`NCratio` is the required nitrogen-to-carbon ratio
+        where :math:`NPP_{potential}` is the potential NPP (calculated without nitrogen
+        limitation) and :math:`NCratio_{PUreq}` is the required nitrogen-to-carbon ratio
         (``NCratio_PUreq``). This reflects the requirement for plants to maintain
         specific carbon-to-nitrogen stoichiometry during carbon assimilation.
 
@@ -353,32 +353,32 @@ class NitrogenPUBNFCalculator:
 
         .. math::
 
-            PUavail = AD + NetMIN0 \\times e^{dT \\times s_{netmin2dT}} +
-            NetMINlt_0 \\times e^{AD \\times s_{netmin2AD}} \\times
-            \\frac{NPPpot}{NPP0}
+            PUavail = AD + NetMIN_0 \\times e^{dT \\times s_{NetMIN2dT}} +
+            NetMINlt_0 \\times e^{AD \\times s_{NetMINlt2AD}} \\times
+            \\frac{NPP_{potential}}{NPP_0}
 
         where:
 
         - :math:`AD` is atmospheric nitrogen deposition (assumed immediately available)
-        - :math:`NetMIN0` is the baseline short-term net mineralization rate
-        - :math:`s_(netmin2dT)` is the temperature sensitivity (``sns_NetMIN2dT``)
+        - :math:`NetMIN_0` is the baseline short-term net mineralization rate
+        - :math:`s_{NetMIN2dT}` is the temperature sensitivity (``sns_NetMIN2dT``)
         - :math:`dT` is the temperature change
-        - :math:`NetMINlt0` is the baseline long-term net mineralization rate
-        - :math:`s_{netmin2AD}` is the sensitivity to nitrogen deposition (``sns_NetMINlt2AD``)
+        - :math:`NetMINlt_0` is the baseline long-term net mineralization rate
+        - :math:`s_{NetMINlt2AD}` is the sensitivity to nitrogen deposition (``sns_NetMINlt2AD``)
 
         **Components of net mineralization:**
 
-        1. **Short-term component** (:math:`NetMIN_0 \\times e^{dT \\times sns_T}`):
+        1. **Short-term component** (:math:`NetMIN_0 \\times e^{dT \\times s_{NetMIN2dT}}`):
            Represents the portion of current net mineralization available for plant
            uptake from fast-turnover organic matter pools. Temperature-dependent
            because decomposition rates increase with warming.
 
-        2. **Long-term component** (:math:`NetMINlt0 \\times e^{AD \\times s_{netmin2AD}}
-           \\times \\frac{NPPpot}{NPP0}`): Represents nitrogen that accumulates in
+        2. **Long-term component** (:math:`NetMINlt_0 \\times e^{AD \\times s_{NetMINlt2AD}}
+           \\times \\frac{NPP_{potential}}{NPP_0}`): Represents nitrogen that accumulates in
            the mineral nitrogen pool (from the long-term past) and becomes available
            for plant uptake in the current timestep. Scaled by:
 
-           - :math:`NPPpot/NPP0` ratio: Higher NPP produces more organic matter
+           - :math:`NPP_{potential}/NPP_0` ratio: Higher NPP produces more organic matter
              substrate for decomposition/mineralization, controlling the baseline
              rate for long-term net mineralization
            - Exponential response to AD: Incorporates that net mineralization
@@ -404,12 +404,6 @@ class NitrogenPUBNFCalculator:
         methods in ``EffectCarbonNitrogenCouplingCalculator``). The nitrogen effect
         on NPP follows an exponential response. Multiply potential NPP by
         :math:`\\epsilon_{N(NPP)} = e^{-s_{NPP2PUdef} \\times PUdef}` to obtain actual NPP.
-
-        This formulation does not explicitly represent the full ecosystem mineral
-        nitrogen budget, which would include additional fluxes such as microbial
-        immobilization, denitrification, and leaching. Net mineralization implicitly
-        accounts for the balance between gross mineralization and microbial immobilization,
-        while other nitrogen losses are not directly modeled in this simplified framework.
 
         **Methodological rationale for the flux-based approximation:**
 
@@ -857,9 +851,9 @@ class NitrogenCycleCalculator:
         NflxLD
             Litter decomposition flux [GtN/yr].
         NflxSR
-            Nitrogen mineralized during soil respiration [GtN/yr].
+            Soil respiration flux [GtN/yr].
         NflxLS
-            Nitrogen loss flux [GtN/yr].
+            Mineral loss flux [GtN/yr].
         NflxAD
             Atmospheric deposition flux [GtN/yr].
         NflxFT
