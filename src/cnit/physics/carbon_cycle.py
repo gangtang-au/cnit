@@ -795,7 +795,7 @@ class CarbonCycleModel:
     switch_Cpls: tuple[int, ...] = field(
         factory=lambda: (1, 1, 1),
         converter=tuple,
-        validator=check_binary_switches(3, ordered=True),
+        validator=check_binary_switches(3),
     )
     """Carbon pool switches for [plant, litter, soil] [dimensionless].
 

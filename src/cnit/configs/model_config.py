@@ -1181,7 +1181,7 @@ class CarbonNitrogenCycleModelConfig:
     switch_Cpls: tuple[int, ...] = field(
         factory=lambda: (1, 1, 1),
         converter=tuple,
-        validator=check_binary_switches(3, ordered=True),
+        validator=check_binary_switches(3),
     )
     """Carbon pool switches for [plant, litter, soil] [dimensionless].
 
@@ -1201,7 +1201,7 @@ class CarbonNitrogenCycleModelConfig:
     switch_Npls: tuple[int, ...] = field(
         factory=lambda: (1, 1, 1, 1),
         converter=tuple,
-        validator=check_binary_switches(4, ordered=True),
+        validator=check_binary_switches(4),
     )
     """Nitrogen pool switches for [plant, litter, soil, mineral] [dimensionless].
 

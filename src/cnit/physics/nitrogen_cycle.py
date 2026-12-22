@@ -1300,7 +1300,7 @@ class NitrogenCycleModel:
     switch_Npls: tuple[int, ...] = field(
         factory=lambda: (1, 1, 1, 1),
         converter=tuple,
-        validator=check_binary_switches(4, ordered=True),
+        validator=check_binary_switches(4),
     )
     """Nitrogen pool switches for [plant, litter, soil, mineral] [dimensionless].
 
