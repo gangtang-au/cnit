@@ -23,8 +23,7 @@ from attrs import define, field
 import numpy as np
 import pint
 
-from ..utils.switches import check_blend_method
-from ..utils.units import check_units, Q
+from ..utils.units import Q
 
 
 @define
@@ -88,40 +87,22 @@ class EffectLanduseCalculator:
     alters cycling rates while vegetation recovers.
     """
 
-    sns_cLP2LUrgr: pint.Quantity = field(
-        default=Q(0, "yr/GtC"),
-        validator=check_units("yr/GtC"),
-    )
+    sns_cLP2LUrgr: pint.Quantity = field(default=Q(0, "yr/GtC"))
     """Sensitivity of carbon litter production to regrowth flux [yr/GtC]."""
 
-    sns_cLD2LUrgr: pint.Quantity = field(
-        default=Q(0, "yr/GtC"),
-        validator=check_units("yr/GtC"),
-    )
+    sns_cLD2LUrgr: pint.Quantity = field(default=Q(0, "yr/GtC"))
     """Sensitivity of carbon litter decomposition to regrowth flux [yr/GtC]."""
 
-    sns_cSR2LUrgr: pint.Quantity = field(
-        default=Q(0, "yr/GtC"),
-        validator=check_units("yr/GtC"),
-    )
+    sns_cSR2LUrgr: pint.Quantity = field(default=Q(0, "yr/GtC"))
     """Sensitivity of carbon soil respiration to regrowth flux [yr/GtC]"""
 
-    sns_nLP2LUrgr: pint.Quantity = field(
-        default=Q(0, "yr/GtC"),
-        validator=check_units("yr/GtC"),
-    )
+    sns_nLP2LUrgr: pint.Quantity = field(default=Q(0, "yr/GtC"))
     """Sensitivity of nitrogen litter production to regrowth flux [yr/GtC]"""
 
-    sns_nLD2LUrgr: pint.Quantity = field(
-        default=Q(0, "yr/GtC"),
-        validator=check_units("yr/GtC"),
-    )
+    sns_nLD2LUrgr: pint.Quantity = field(default=Q(0, "yr/GtC"))
     """Sensitivity of nitrogen litter decomposition to regrowth flux [yr/GtC]"""
 
-    sns_nSR2LUrgr: pint.Quantity = field(
-        default=Q(0, "yr/GtC"),
-        validator=check_units("yr/GtC"),
-    )
+    sns_nSR2LUrgr: pint.Quantity = field(default=Q(0, "yr/GtC"))
     """Sensitivity of nitrogen soil respiration to regrowth flux [yr/GtC]"""
 
     def calculate_eff_LU_NPP(
@@ -604,48 +585,30 @@ class EffectCO2Calculator:
     680 ppm), ensuring smooth transitions when blending formulations.
     """
 
-    sns_CO2_log: pint.Quantity = field(
-        default=Q(1, "1"),
-        validator=check_units("1"),
-    )
+    sns_CO2_log: pint.Quantity = field(default=Q(1, "1"))
     """Sensitivity of NPP to atmospheric CO₂ concentration changes
     (logarithmic form) [dimensionless].
     """
 
-    sns_CO2_sig: pint.Quantity = field(
-        default=Q(1, "1"),
-        validator=check_units("1"),
-    )
+    sns_CO2_sig: pint.Quantity = field(default=Q(1, "1"))
     """Sensitivity of NPP to atmospheric CO₂ concentration changes
     (sigmoid form) [dimensionless].
     """
 
-    eff_CO2_sig_max: pint.Quantity = field(
-        default=Q(2, "1"),
-        validator=check_units("1"),
-    )
+    eff_CO2_sig_max: pint.Quantity = field(default=Q(2, "1"))
     """Maximum CO₂ effect factor for the sigmoid form [dimensionless].
     """
 
-    CO2ref: pint.Quantity = field(
-        default=Q(284.875, "ppm"),
-        validator=check_units("ppm"),
-    )
+    CO2ref: pint.Quantity = field(default=Q(284.875, "ppm"))
     """Atmospheric CO₂ concentration at pre-industrial level [ppm].
     """
 
-    CO2b: pint.Quantity = field(
-        default=Q(31, "ppm"),
-        validator=check_units("ppm"),
-    )
+    CO2b: pint.Quantity = field(default=Q(31, "ppm"))
     """Atmospheric CO₂ concentration when NPP = 0 (for rectangular hyperbolic effect,
     default 31 ppm) [ppm].
     """
 
-    method_CO2_NPP: pint.Quantity = field(
-        default=Q(0, "1"),
-        validator=[check_units("1"), check_blend_method(2)],
-    )
+    method_CO2_NPP: pint.Quantity = field(default=Q(0, "1"))
     """CO₂ effect factor calculation method (0 to 2 inclusive).
     """
 
@@ -875,97 +838,58 @@ class EffectTemperatureCalculator:
     Intermediate values of ``method_dT_NPP`` blend the two responses.
     """
 
-    sns_NPP2dT: pint.Quantity = field(
-        default=Q(0, "1/K"),
-        validator=check_units("1/K"),
-    )
+    sns_NPP2dT: pint.Quantity = field(default=Q(0, "1/K"))
     """Sensitivity of NPP to temperature changes, exponential form [K⁻¹]
     """
 
-    sns_NPP2dT_sig: pint.Quantity = field(
-        default=Q(0, "1/K"),
-        validator=check_units("1/K"),
-    )
+    sns_NPP2dT_sig: pint.Quantity = field(default=Q(0, "1/K"))
     """Sensitivity of NPP to temperature changes, sigmoid form [K⁻¹]
     """
 
-    method_dT_NPP: pint.Quantity = field(
-        default=Q(0, "1"),
-        validator=[check_units("1"), check_blend_method(1)],
-    )
+    method_dT_NPP: pint.Quantity = field(default=Q(0, "1"))
     """Blending parameter between exponential (0) and sigmoid (1) NPP responses
     [dimensionless]
     """
 
-    sns_LPR2dT: pint.Quantity = field(
-        default=Q(0, "1/K"),
-        validator=check_units("1/K"),
-    )
+    sns_LPR2dT: pint.Quantity = field(default=Q(0, "1/K"))
     """Sensitivity of litter production respiration to temperature changes [K⁻¹]
     """
 
-    sns_cLP2dT: pint.Quantity = field(
-        default=Q(0, "1/K"),
-        validator=check_units("1/K"),
-    )
+    sns_cLP2dT: pint.Quantity = field(default=Q(0, "1/K"))
     """Sensitivity of carbon litter production to temperature changes [K⁻¹]
     """
 
-    sns_cLD2dT: pint.Quantity = field(
-        default=Q(0, "1/K"),
-        validator=check_units("1/K"),
-    )
+    sns_cLD2dT: pint.Quantity = field(default=Q(0, "1/K"))
     """Sensitivity of carbon litter decomposition to temperature changes [K⁻¹]
     """
 
-    sns_cSR2dT: pint.Quantity = field(
-        default=Q(0, "1/K"),
-        validator=check_units("1/K"),
-    )
+    sns_cSR2dT: pint.Quantity = field(default=Q(0, "1/K"))
     """Sensitivity of carbon soil respiration (soil organic matter decomposition) to
     temperature changes [K⁻¹]
     """
 
-    sns_PU2dT: pint.Quantity = field(
-        default=Q(0, "1/K"),
-        validator=check_units("1/K"),
-    )
+    sns_PU2dT: pint.Quantity = field(default=Q(0, "1/K"))
     """Sensitivity of nitrogen plant uptake to temperature changes [K⁻¹]
     """
 
-    sns_BNF2dT: pint.Quantity = field(
-        default=Q(0, "1/K"),
-        validator=check_units("1/K"),
-    )
+    sns_BNF2dT: pint.Quantity = field(default=Q(0, "1/K"))
     """Sensitivity of biological nitrogen fixation to temperature changes [K⁻¹]
     """
 
-    sns_nLP2dT: pint.Quantity = field(
-        default=Q(0, "1/K"),
-        validator=check_units("1/K"),
-    )
+    sns_nLP2dT: pint.Quantity = field(default=Q(0, "1/K"))
     """Sensitivity of nitrogen litter production to temperature changes [K⁻¹]
     """
 
-    sns_nLD2dT: pint.Quantity = field(
-        default=Q(0, "1/K"),
-        validator=check_units("1/K"),
-    )
+    sns_nLD2dT: pint.Quantity = field(default=Q(0, "1/K"))
     """Sensitivity of nitrogen litter decomposition to temperature changes [K⁻¹]
     """
 
-    sns_nSR2dT: pint.Quantity = field(
-        default=Q(0, "1/K"),
-        validator=check_units("1/K"),
-    )
+    sns_nSR2dT: pint.Quantity = field(default=Q(0, "1/K"))
     """Sensitivity of nitrogen soil respiration (soil organic matter decomposition) to
     temperature changes [K⁻¹]
     """
 
-    sns_nLSgas2dT: pint.Quantity = field(
-        default=Q(0, "1/K"),
-        validator=check_units("1/K"),
-    )
+    sns_nLSgas2dT: pint.Quantity = field(default=Q(0, "1/K"))
     """Sensitivity of mineral nitrogen gaseous loss to temperature changes [K⁻¹]
     """
 
@@ -1338,115 +1262,76 @@ class EffectCarbonNitrogenCouplingCalculator:
     - ``switch_N ≠ 0``: N limitation active
     """
 
-    sns_NPP2PUdef: pint.Quantity = field(
-        default=Q(0, "yr/GtN"),
-        validator=check_units("yr/GtN"),
-    )
+    sns_NPP2PUdef: pint.Quantity = field(default=Q(0, "yr/GtN"))
     """Sensitivity of net primary production to nitrogen plant uptake deficit [yr/GtN]
     """
 
-    sns_cLP2PUdef: pint.Quantity = field(
-        default=Q(0, "yr/GtN"),
-        validator=check_units("yr/GtN"),
-    )
+    sns_cLP2PUdef: pint.Quantity = field(default=Q(0, "yr/GtN"))
     """Sensitivity of litter production (carbon) to nitrogen plant uptake
     deficit [yr/GtN]
     """
 
-    sns_cLD2PUdef: pint.Quantity = field(
-        default=Q(0, "yr/GtN"),
-        validator=check_units("yr/GtN"),
-    )
+    sns_cLD2PUdef: pint.Quantity = field(default=Q(0, "yr/GtN"))
     """Sensitivity of litter decomposition (carbon) to nitrogen plant uptake
     deficit [yr/GtN]
     """
 
-    sns_cSR2PUdef: pint.Quantity = field(
-        default=Q(0, "yr/GtN"),
-        validator=check_units("yr/GtN"),
-    )
+    sns_cSR2PUdef: pint.Quantity = field(default=Q(0, "yr/GtN"))
     """Sensitivity of soil respiration (carbon) to nitrogen plant uptake
     deficit [yr/GtN]
     """
 
-    sns_PU2PUdef: pint.Quantity = field(
-        default=Q(0, "yr/GtN"),
-        validator=check_units("yr/GtN"),
-    )
+    sns_PU2PUdef: pint.Quantity = field(default=Q(0, "yr/GtN"))
     """Sensitivity of plant uptake to N deficit.
 
     Controls how strongly plant uptake responds to nitrogen deficiency [yr/GtN].
     Higher values indicate stronger uptake response to N limitation.
     """
 
-    sns_BNF2PUdef: pint.Quantity = field(
-        default=Q(0, "yr/GtN"),
-        validator=check_units("yr/GtN"),
-    )
+    sns_BNF2PUdef: pint.Quantity = field(default=Q(0, "yr/GtN"))
     """Sensitivity of biological nitrogen fixation to N deficit.
 
     Controls how strongly fixation responds to nitrogen deficiency [yr/GtN].
     Higher values indicate stronger fixation response to N limitation.
     """
 
-    sns_nLP2PUdef: pint.Quantity = field(
-        default=Q(0, "yr/GtN"),
-        validator=check_units("yr/GtN"),
-    )
+    sns_nLP2PUdef: pint.Quantity = field(default=Q(0, "yr/GtN"))
     """Sensitivity of litter production (nitrogen) to nitrogen plant uptake
     deficit [yr/GtN]
     """
 
-    sns_nLD2PUdef: pint.Quantity = field(
-        default=Q(0, "yr/GtN"),
-        validator=check_units("yr/GtN"),
-    )
+    sns_nLD2PUdef: pint.Quantity = field(default=Q(0, "yr/GtN"))
     """Sensitivity of litter decomposition (nitrogen) to nitrogen plant uptake
     deficit [yr/GtN]
     """
 
-    sns_nSR2PUdef: pint.Quantity = field(
-        default=Q(0, "yr/GtN"),
-        validator=check_units("yr/GtN"),
-    )
+    sns_nSR2PUdef: pint.Quantity = field(default=Q(0, "yr/GtN"))
     """Sensitivity of soil respiration (nitrogen) to nitrogen plant uptake
     deficit [yr/GtN]
     """
 
-    eff_C_PU_max: pint.Quantity = field(
-        default=Q(2, "1"),
-        validator=check_units("1"),
-    )
+    eff_C_PU_max: pint.Quantity = field(default=Q(2, "1"))
     """Maximum effect of NPP on plant uptake.
 
     Upper limit of the NPP-dependent multiplier on plant uptake rate [dimensionless].
     Values > 1 allow enhanced uptake under high NPP conditions.
     """
 
-    sns_PU2NPPrd: pint.Quantity = field(
-        default=Q(2.5, "1"),
-        validator=check_units("1"),
-    )
+    sns_PU2NPPrd: pint.Quantity = field(default=Q(2.5, "1"))
     """Sensitivity of plant uptake to NPP.
 
     Controls how strongly plant uptake responds to changes in NPP [dimensionless].
     Higher values indicate stronger coupling between NPP and uptake.
     """
 
-    eff_C_BNF_max: pint.Quantity = field(
-        default=Q(2, "1"),
-        validator=check_units("1"),
-    )
+    eff_C_BNF_max: pint.Quantity = field(default=Q(2, "1"))
     """Maximum effect of NPP on biological nitrogen fixation.
 
     Upper limit of the NPP-dependent multiplier on fixation rate [dimensionless].
     Values > 1 allow enhanced fixation under high NPP conditions.
     """
 
-    sns_BNF2NPPrd: pint.Quantity = field(
-        default=Q(2.5, "1"),
-        validator=check_units("1"),
-    )
+    sns_BNF2NPPrd: pint.Quantity = field(default=Q(2.5, "1"))
     """Sensitivity of biological nitrogen fixation to NPP.
 
     Controls how strongly fixation responds to changes in NPP [dimensionless].

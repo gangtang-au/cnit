@@ -217,8 +217,7 @@ from attrs import define, field
 import numpy as np
 import pint
 
-from ..utils.switches import check_binary_switches
-from ..utils.units import check_units, Q
+from ..utils.units import Q
 
 
 @define
@@ -242,10 +241,7 @@ class LanduseCalculator:
     must also provide ``0 <= frc_rgr <= 1`` and a positive ``tau_rgr``.
     """
 
-    frc_rgr: pint.Quantity = field(
-        default=Q(0.9, "1"),
-        validator=check_units("1"),
-    )
+    frc_rgr: pint.Quantity = field(default=Q(0.9, "1"))
     """Fraction of deforestation that can regrow [dimensionless].
 
     Represents the portion of deforested area that can regrow naturally.
@@ -253,20 +249,14 @@ class LanduseCalculator:
     natural regrowth.
     """
 
-    tau_rgr: pint.Quantity = field(
-        default=Q(100, "yr"),
-        validator=check_units("yr"),
-    )
+    tau_rgr: pint.Quantity = field(default=Q(100, "yr"))
     """Regrowth timescale [yr].
 
     Time period over which regrowth occurs following deforestation.
     Regrowth is distributed as a constant flux over this period.
     """
 
-    method_cLU: pint.Quantity = field(
-        default=Q(0, "1"),
-        validator=[check_units("1"), check_binary_switches()],
-    )
+    method_cLU: pint.Quantity = field(default=Q(0, "1"))
     """Carbon land use flux calculation method [dimensionless].
 
     Selects the input data type and calculation approach:
@@ -277,10 +267,7 @@ class LanduseCalculator:
       data where gross emissions are directly observed
     """
 
-    method_nLU: pint.Quantity = field(
-        default=Q(1, "1"),
-        validator=[check_units("1"), check_binary_switches()],
-    )
+    method_nLU: pint.Quantity = field(default=Q(1, "1"))
     """Nitrogen land use flux calculation method [dimensionless].
 
     Selects the input data type and calculation approach:

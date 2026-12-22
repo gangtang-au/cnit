@@ -146,7 +146,14 @@ def test_model_config_validates_parameter_units_in_field_validator():
 
 
 @pytest.mark.parametrize(
-    "name, unit", [("tau_CplsP", "day"), ("NplsM0", "MtN"), ("frc_NPP2P", "percent")]
+    "name, unit",
+    [
+        ("tau_CplsP", "day"),
+        ("tau_NplsP", "day"),
+        ("NplsM0", "MtN"),
+        ("frc_NPP2P", "percent"),
+        ("frc_PU2P", "percent"),
+    ],
 )
 def test_model_config_rejects_scaled_units(name, unit):
     with pytest.raises(ValueError, match=name):
@@ -231,9 +238,6 @@ def test_switches_are_immutable_but_can_be_reassigned():
     model.switch_Cpls = [1, 1, 0]
     assert model.switch_Cpls == (1, 1, 0)
 
-    with pytest.raises(ValueError, match="0 or 1"):
-        model.switch_Cpls = [1, 2, 1]
-
 
 @pytest.mark.parametrize(
     "name, value",
@@ -264,29 +268,20 @@ def test_config_rejects_invalid_pool_switches(name, values):
 
 
 @pytest.mark.parametrize(
-    "model_factory, switch_name, values",
+    "name, switches",
     [
-        (
-            lambda **kwargs: CarbonCycleModel(
-                CarbonTurnoverCalculator(), CarbonCycleCalculator(), **kwargs
-            ),
-            "switch_Cpls",
-            [1, 2, 1],
-        ),
-        (
-            lambda **kwargs: NitrogenCycleModel(
-                NitrogenTurnoverCalculator(), NitrogenCycleCalculator(), **kwargs
-            ),
-            "switch_Npls",
-            [1, 1, 2, 1],
-        ),
+        ("switch_Cpls", (0, 0, 1)),
+        ("switch_Cpls", (0, 1, 0)),
+        ("switch_Cpls", (0, 1, 1)),
+        ("switch_Cpls", (1, 0, 1)),
+        ("switch_Npls", (0, 1, 0, 0)),
+        ("switch_Npls", (1, 0, 1, 0)),
+        ("switch_Npls", (1, 1, 0, 1)),
     ],
 )
-def test_cycle_models_reject_non_binary_pool_switches(
-    model_factory, switch_name, values
-):
-    with pytest.raises(ValueError, match="0 or 1"):
-        model_factory(**{switch_name: values})
+def test_config_requires_active_upstream_pools(name, switches):
+    with pytest.raises(ValueError, match="active pools must precede"):
+        CarbonNitrogenCycleModelConfig(**{name: switches})
 
 
 @pytest.mark.parametrize(
@@ -352,18 +347,17 @@ def test_finite_signed_sensitivities_and_zero_fluxes_remain_valid():
 
 
 @pytest.mark.parametrize(
-    "name, calculator, valid, invalid",
+    "name, valid, invalid",
     [
-        ("method_CO2_NPP", EffectCO2Calculator, [0, 0.5, 1, 1.5, 2], [-0.1, 2.1]),
-        ("method_dT_NPP", EffectTemperatureCalculator, [0, 0.5, 1], [-0.1, 1.1]),
-        ("method_cLU", LanduseCalculator, [0, 1], [-1, 0.5, 2]),
-        ("method_nLU", LanduseCalculator, [0, 1], [-1, 0.5, 2]),
+        ("method_CO2_NPP", [0, 0.5, 1, 1.5, 2], [-0.1, 2.1]),
+        ("method_dT_NPP", [0, 0.5, 1], [-0.1, 1.1]),
+        ("method_cLU", [0, 1], [-1, 0.5, 2]),
+        ("method_nLU", [0, 1], [-1, 0.5, 2]),
     ],
 )
-def test_method_selection_validation(name, calculator, valid, invalid):
-    for cls in (CarbonNitrogenCycleModelConfig, calculator):
-        for value in valid:
-            cls(**{name: Q(value, "1")})
-        for value in [*invalid, np.nan, [1]]:
-            with pytest.raises(ValueError, match=name):
-                cls(**{name: Q(value, "1")})
+def test_method_selection_validation(name, valid, invalid):
+    for value in valid:
+        CarbonNitrogenCycleModelConfig(**{name: Q(value, "1")})
+    for value in [*invalid, np.nan, [1]]:
+        with pytest.raises(ValueError, match=name):
+            CarbonNitrogenCycleModelConfig(**{name: Q(value, "1")})

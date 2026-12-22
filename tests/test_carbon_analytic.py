@@ -61,11 +61,3 @@ def test_only_active_carbon_pools_reach_solver(switches):
     for active, name in zip(switches, ("CplsP", "CplsL", "CplsS")):
         if not active:
             np.testing.assert_array_equal(state[name].m, getattr(model, name + "0").m)
-
-
-@pytest.mark.parametrize("switches", [(0, 0, 1), (0, 1, 0), (0, 1, 1), (1, 0, 1)])
-def test_carbon_requires_active_upstream_pools(switches):
-    with pytest.raises(ValueError, match="active pools must precede"):
-        CarbonCycleModel(
-            CarbonTurnoverCalculator(), CarbonCycleCalculator(), switch_Cpls=switches
-        )

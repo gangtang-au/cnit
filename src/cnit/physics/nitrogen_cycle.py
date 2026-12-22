@@ -101,10 +101,9 @@ import numpy as np
 import xarray as xr
 import pint
 
-from ..utils.units import check_units, Q
+from ..utils.units import Q
 from ..utils.maths import calculate_allocation, solve_linear_pool
 from ..utils.data_utils import make_dataset_from_var_dict
-from ..utils.switches import check_binary_switches
 
 
 @define
@@ -122,65 +121,44 @@ class NitrogenPUBNFCalculator:
     compensatory responses in both uptake efficiency and biological fixation.
     """
 
-    PU0: pint.Quantity = field(
-        default=Q(0.5, "GtN/yr"),
-        validator=check_units("GtN/yr"),
-    )
+    PU0: pint.Quantity = field(default=Q(0.5, "GtN/yr"))
     """Base plant uptake rate under reference conditions, before environmental
     effects [GtN/yr].
     """
 
-    BNF0: pint.Quantity = field(
-        default=Q(0.1, "GtN/yr"),
-        validator=check_units("GtN/yr"),
-    )
+    BNF0: pint.Quantity = field(default=Q(0.1, "GtN/yr"))
     """Base biological nitrogen fixation rate under reference conditions, before
     environmental effects [GtN/yr].
     """
 
     # Stoichiometric Ratios
-    NCratio_PUreq: pint.Quantity = field(
-        default=Q(0.02, "GtN/GtC"),
-        validator=check_units("GtN/GtC"),
-    )
+    NCratio_PUreq: pint.Quantity = field(default=Q(0.02, "GtN/GtC"))
     """Required nitrogen-to-carbon ratio for plant uptake [GtN/GtC]. Stoichiometric
     ratio determining nitrogen demand based on carbon uptake. This represents the
     N:C ratio needed to support new plant biomass production.
     """
 
-    NetMIN0: pint.Quantity = field(
-        default=Q(0.5, "GtN/yr"),
-        validator=check_units("GtN/yr"),
-    )
+    NetMIN0: pint.Quantity = field(default=Q(0.5, "GtN/yr"))
     """Initial net mineralization rate under reference conditions [GtN/yr].
     Net mineralization is the balance between nitrogen release from organic matter
     decomposition (mineralization) and nitrogen uptake by microbes (immobilization).
     This flux is temperature-sensitive.
     """
 
-    sns_NetMIN2dT: pint.Quantity = field(
-        default=Q(0, "1/K"),
-        validator=check_units("1/K"),
-    )
+    sns_NetMIN2dT: pint.Quantity = field(default=Q(0, "1/K"))
     """Temperature sensitivity of net mineralization [1/K]. Controls how strongly
     mineralization responds to temperature changes. Higher values indicate stronger
     temperature effect on mineralization rates. Positive values indicate increased
     mineralization with warming.
     """
 
-    NetMINlt0: pint.Quantity = field(
-        default=Q(0.5, "GtN/yr"),
-        validator=check_units("GtN/yr"),
-    )
+    NetMINlt0: pint.Quantity = field(default=Q(0.5, "GtN/yr"))
     """Long-term net mineralization rate under reference conditions [GtN/yr].
     This component is sensitive to nitrogen deposition and changes in net primary
     productivity, representing slower-turnover mineral nitrogen pools.
     """
 
-    sns_NetMINlt2AD: pint.Quantity = field(
-        default=Q(0, "yr/GtN"),
-        validator=check_units("yr/GtN"),
-    )
+    sns_NetMINlt2AD: pint.Quantity = field(default=Q(0, "yr/GtN"))
     """Sensitivity of long-term net mineralization to nitrogen deposition [yr/GtN].
     Controls how strongly the long-term mineralization rate responds to the
     atmospheric nitrogen deposition rate. This represents priming effects where
@@ -471,40 +449,28 @@ class NitrogenTurnoverCalculator:
     """
 
     # Pool turnover times
-    tau_NplsP: pint.Quantity = field(
-        default=Q(10, "yr"),
-        validator=check_units("yr"),
-    )
+    tau_NplsP: pint.Quantity = field(default=Q(10, "yr"))
     """Plant nitrogen pool turnover time under reference conditions [yr].
 
     Determines the baseline rate at which nitrogen is transferred from plant
     biomass to litter through senescence and mortality.
     """
 
-    tau_NplsL: pint.Quantity = field(
-        default=Q(1, "yr"),
-        validator=check_units("yr"),
-    )
+    tau_NplsL: pint.Quantity = field(default=Q(1, "yr"))
     """Litter nitrogen pool turnover time under reference conditions [yr].
 
     Determines the baseline rate at which nitrogen is released from litter
     and transferred to soil organic matter through decomposition.
     """
 
-    tau_NplsS: pint.Quantity = field(
-        default=Q(100, "yr"),
-        validator=check_units("yr"),
-    )
+    tau_NplsS: pint.Quantity = field(default=Q(100, "yr"))
     """Soil nitrogen pool turnover time under reference conditions [yr].
 
     Determines the baseline rate at which nitrogen is released from soil
     organic matter through decomposition and mineralization processes.
     """
 
-    tau_NplsM: pint.Quantity = field(
-        default=Q(1, "yr"),
-        validator=check_units("yr"),
-    )
+    tau_NplsM: pint.Quantity = field(default=Q(1, "yr"))
     """Mineral nitrogen pool turnover time under reference conditions [yr].
 
     Determines the baseline rate at which mineral nitrogen is lost from the
@@ -513,10 +479,7 @@ class NitrogenTurnoverCalculator:
     """
 
     # Fractionation parameters
-    frc_nLSgas: pint.Quantity = field(
-        default=Q(1, "1"),
-        validator=check_units("1"),
-    )
+    frc_nLSgas: pint.Quantity = field(default=Q(1, "1"))
     """Fraction of mineral nitrogen loss that is sensitive to temperature
     (e.g., gaseous emissions) [dimensionless].
 
@@ -709,10 +672,7 @@ class NitrogenCycleCalculator:
     """
 
     # Biological Nitrogen Fixation (BNF) fractions
-    frc_BNF2P: pint.Quantity = field(
-        default=Q(0.55, "1"),
-        validator=check_units("1"),
-    )
+    frc_BNF2P: pint.Quantity = field(default=Q(0.55, "1"))
     """Fraction of biological nitrogen fixation allocated to plant pool [dimensionless].
 
     Represents the portion of newly fixed nitrogen directly incorporated into plant
@@ -720,10 +680,7 @@ class NitrogenCycleCalculator:
     free-living fixers in the rhizosphere.
     """
 
-    frc_BNF2L: pint.Quantity = field(
-        default=Q(0.35, "1"),
-        validator=check_units("1"),
-    )
+    frc_BNF2L: pint.Quantity = field(default=Q(0.35, "1"))
     """Fraction of biological nitrogen fixation allocated to litter pool
     [dimensionless].
 
@@ -735,10 +692,7 @@ class NitrogenCycleCalculator:
     """
 
     # Plant Uptake (PU) fractions
-    frc_PU2P: pint.Quantity = field(
-        default=Q(0.55, "1"),
-        validator=check_units("1"),
-    )
+    frc_PU2P: pint.Quantity = field(default=Q(0.55, "1"))
     """Fraction of plant nitrogen uptake allocated to plant pool [dimensionless].
 
     Represents nitrogen remaining in plant biomass at the end of a model timestep,
@@ -746,10 +700,7 @@ class NitrogenCycleCalculator:
     do not turn over within the model timestep.
     """
 
-    frc_PU2L: pint.Quantity = field(
-        default=Q(0.35, "1"),
-        validator=check_units("1"),
-    )
+    frc_PU2L: pint.Quantity = field(default=Q(0.35, "1"))
     """Fraction of plant nitrogen uptake allocated to litter pool [dimensionless].
 
     Represents nitrogen that cycles from mineral pool to plant and then to litter
@@ -760,10 +711,7 @@ class NitrogenCycleCalculator:
     """
 
     # Litter fractions
-    frc_nLP2L: pint.Quantity = field(
-        default=Q(0.7, "1"),
-        validator=check_units("1"),
-    )
+    frc_nLP2L: pint.Quantity = field(default=Q(0.7, "1"))
     """Fraction of litter production nitrogen retained in litter pool [dimensionless].
 
     Represents nitrogen in plant materials that remain in the litter pool at the end
@@ -773,10 +721,7 @@ class NitrogenCycleCalculator:
     litter stage.
     """
 
-    frc_nLD2S: pint.Quantity = field(
-        default=Q(0.3, "1"),
-        validator=check_units("1"),
-    )
+    frc_nLD2S: pint.Quantity = field(default=Q(0.3, "1"))
     """Fraction of litter decomposition nitrogen transferred to soil pool
     [dimensionless].
 
@@ -787,20 +732,14 @@ class NitrogenCycleCalculator:
     """
 
     # Grazing fractions
-    frc_nLUgrs2P: pint.Quantity = field(
-        default=Q(0.6, "1"),
-        validator=check_units("1"),
-    )
+    frc_nLUgrs2P: pint.Quantity = field(default=Q(0.6, "1"))
     """Fraction of gross deforestation nitrogen loss from plant pool [dimensionless].
 
     Represents the distribution of nitrogen lost during land conversion, with this
     fraction coming from plant biomass removal or burning.
     """
 
-    frc_nLUgrs2L: pint.Quantity = field(
-        default=Q(0.3, "1"),
-        validator=check_units("1"),
-    )
+    frc_nLUgrs2L: pint.Quantity = field(default=Q(0.3, "1"))
     """Fraction of gross deforestation nitrogen loss from litter pool [dimensionless].
 
     Represents nitrogen lost from litter during land conversion. The remainder
@@ -1249,59 +1188,40 @@ class NitrogenCycleModel:
     flux partitioning and pool dynamics.
     """
 
-    NplsP0: pint.Quantity = field(
-        default=Q(5, "GtN"),
-        validator=check_units("GtN"),
-    )
+    NplsP0: pint.Quantity = field(default=Q(5, "GtN"))
     """Initial plant nitrogen pool size [GtN].
 
     Nitrogen contained in living plant biomass at the start of the simulation
     (time0).
     """
 
-    NplsL0: pint.Quantity = field(
-        default=Q(1, "GtN"),
-        validator=check_units("GtN"),
-    )
+    NplsL0: pint.Quantity = field(default=Q(1, "GtN"))
     """Initial litter nitrogen pool size [GtN].
 
     Nitrogen contained in dead plant material (litter) at the start of the simulation
     (time0).
     """
 
-    NplsS0: pint.Quantity = field(
-        default=Q(150, "GtN"),
-        validator=check_units("GtN"),
-    )
+    NplsS0: pint.Quantity = field(default=Q(150, "GtN"))
     """Initial soil nitrogen pool size [GtN].
 
     Nitrogen contained in soil organic matter at the start of the simulation (time0).
     """
 
-    NplsM0: pint.Quantity = field(
-        default=Q(1, "GtN"),
-        validator=check_units("GtN"),
-    )
+    NplsM0: pint.Quantity = field(default=Q(1, "GtN"))
     """Initial mineral nitrogen pool size [GtN].
 
     Plant-available inorganic nitrogen (primarily NH₄⁺ and NO₃⁻) at the start of
     the simulation (time0). This pool has much faster turnover than organic pools.
     """
 
-    time0: pint.Quantity = field(
-        default=Q(1850, "yr"),
-        validator=check_units("yr"),
-    )
+    time0: pint.Quantity = field(default=Q(1850, "yr"))
     """Initialization time [yr].
 
     Time point at which the initial pool sizes apply. The default is 1850.
     """
 
-    switch_Npls: tuple[int, ...] = field(
-        factory=lambda: (1, 1, 1, 1),
-        converter=tuple,
-        validator=check_binary_switches(4),
-    )
+    switch_Npls: tuple[int, ...] = field(factory=lambda: (1, 1, 1, 1), converter=tuple)
     """Nitrogen pool switches for [plant, litter, soil, mineral] [dimensionless].
 
     These switches are intended only for diagnostics and calibration during

@@ -3,7 +3,6 @@
 from unittest.mock import patch
 
 import numpy as np
-import pint
 import pytest
 
 from cnit.physics.carbon_cycle import (
@@ -117,16 +116,6 @@ def test_only_active_nitrogen_pools_reach_solver(count):
         np.testing.assert_array_equal(state[key].m, getattr(model, key + "0").m)
 
 
-@pytest.mark.parametrize("switches", [(0, 1, 0, 0), (1, 0, 1, 0), (1, 1, 0, 1)])
-def test_nitrogen_requires_active_upstream_pools(switches):
-    with pytest.raises(ValueError, match="active pools must precede"):
-        NitrogenCycleModel(
-            NitrogenTurnoverCalculator(),
-            NitrogenCycleCalculator(),
-            switch_Npls=switches,
-        )
-
-
 @pytest.mark.parametrize("element", ["C", "N"])
 def test_turnover_arrays_use_current_times_in_years(element):
     calc = (
@@ -134,9 +123,6 @@ def test_turnover_arrays_use_current_times_in_years(element):
     )
     calculate = calc.calculate if element == "C" else calc.calculate_nLPLDSR
     stock = np.array([5.0, 10.0])
-    with pytest.raises(ValueError, match="requires units of yr"):
-        setattr(calc, f"tau_{element}plsP", Q(365.25, "day"))
-
     for years in (1, 2):
         setattr(calc, f"tau_{element}plsP", Q(years, "yr"))
         stocks = Q(stock, f"Gt{element}")
@@ -151,14 +137,7 @@ def test_turnover_arrays_use_current_times_in_years(element):
     "factory, name",
     [(CarbonCycleCalculator, "frc_NPP2P"), (NitrogenCycleCalculator, "frc_PU2P")],
 )
-def test_fraction_requires_unscaled_dimensionless_units(factory, name):
-    with pytest.raises(ValueError, match=name):
-        factory(**{name: Q(50, "percent")})
-    calc = factory(**{name: Q(0.5, "1")})
-    with pytest.raises(ValueError, match=name):
-        setattr(calc, name, Q(25, "percent"))
-    setattr(calc, name, Q(25, "percent").to("1"))
+def test_allocation_with_converted_fraction(factory, name):
+    calc = factory(**{name: Q(25, "percent").to("1")})
     plant, _, _ = calculate_allocation(Q(4, "GtC/yr"), getattr(calc, name), Q(0, "1"))
     assert plant == Q(1, "GtC/yr")
-    with pytest.raises(pint.DimensionalityError):
-        setattr(calc, name, Q(1, "yr"))

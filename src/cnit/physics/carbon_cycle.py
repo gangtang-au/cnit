@@ -70,10 +70,9 @@ import numpy as np
 import xarray as xr
 import pint
 
-from ..utils.units import check_units, Q
+from ..utils.units import Q
 from ..utils.maths import calculate_allocation, solve_linear_pool
 from ..utils.data_utils import make_dataset_from_var_dict
-from ..utils.switches import check_binary_switches
 
 
 @define
@@ -82,18 +81,12 @@ class CarbonNPPLPRCalculator:
     Calculator for Net Primary Production and Litter Production Respiration carbon fluxes
     """
 
-    NPP0: pint.Quantity = field(
-        default=Q(50, "GtC/yr"),
-        validator=check_units("GtC/yr"),
-    )
+    NPP0: pint.Quantity = field(default=Q(50, "GtC/yr"))
     """Base net primary production (NPP) rate under reference conditions, before
     environmental effects [GtC/yr].
     """
 
-    LPR0: pint.Quantity = field(
-        default=Q(0, "GtC/yr"),
-        validator=check_units("GtC/yr"),
-    )
+    LPR0: pint.Quantity = field(default=Q(0, "GtC/yr"))
     """Base litter production respiration (LPR) rate under reference conditions,
     before environmental effects [GtC/yr].
     """
@@ -173,21 +166,21 @@ class CarbonTurnoverCalculator:
     effects including temperature, nitrogen availability, and land use change.
     """
 
-    tau_CplsP: pint.Quantity = field(default=Q(10, "yr"), validator=check_units("yr"))
+    tau_CplsP: pint.Quantity = field(default=Q(10, "yr"))
     """Plant carbon pool turnover time under reference conditions [yr].
 
     Determines the baseline rate at which carbon is transferred from plant
     biomass to litter through senescence and mortality.
     """
 
-    tau_CplsL: pint.Quantity = field(default=Q(1, "yr"), validator=check_units("yr"))
+    tau_CplsL: pint.Quantity = field(default=Q(1, "yr"))
     """Litter carbon pool turnover time under reference conditions [yr].
 
     Determines the baseline rate at which carbon is released from litter
     and transferred to soil organic matter through decomposition.
     """
 
-    tau_CplsS: pint.Quantity = field(default=Q(100, "yr"), validator=check_units("yr"))
+    tau_CplsS: pint.Quantity = field(default=Q(100, "yr"))
     """Soil carbon pool turnover time under reference conditions [yr].
 
     Determines the baseline rate at which carbon is released from soil
@@ -319,10 +312,7 @@ class CarbonCycleCalculator:
     and subsequent rapid turnover processes.
     """
 
-    frc_NPP2P: pint.Quantity = field(
-        default=Q(0.55, "1"),
-        validator=check_units("1"),
-    )
+    frc_NPP2P: pint.Quantity = field(default=Q(0.55, "1"))
     """Fraction of net primary production allocated to plant pool [dimensionless].
 
     Represents the portion of newly fixed carbon remaining in plant biomass at the
@@ -330,10 +320,7 @@ class CarbonCycleCalculator:
     tissues, storage organs) that do not turn over within the model timestep.
     """
 
-    frc_NPP2L: pint.Quantity = field(
-        default=Q(0.35, "1"),
-        validator=check_units("1"),
-    )
+    frc_NPP2L: pint.Quantity = field(default=Q(0.35, "1"))
     """Fraction of net primary production allocated to litter pool [dimensionless].
 
     Represents newly fixed carbon that enters the litter pool within the model
@@ -343,10 +330,7 @@ class CarbonCycleCalculator:
     soil within the model timestep.
     """
 
-    frc_cLP2L: pint.Quantity = field(
-        default=Q(0.7, "1"),
-        validator=check_units("1"),
-    )
+    frc_cLP2L: pint.Quantity = field(default=Q(0.7, "1"))
     """Fraction of litter production carbon retained in litter pool [dimensionless].
 
     Represents carbon in plant materials that remain in the litter pool at the end
@@ -356,10 +340,7 @@ class CarbonCycleCalculator:
     litter stage.
     """
 
-    frc_cLD2S: pint.Quantity = field(
-        default=Q(0.3, "1"),
-        validator=check_units("1"),
-    )
+    frc_cLD2S: pint.Quantity = field(default=Q(0.3, "1"))
     """Fraction of litter decomposition carbon transferred to soil pool [dimensionless].
 
     Represents carbon incorporated into stable soil organic matter during decomposition.
@@ -367,20 +348,14 @@ class CarbonCycleCalculator:
     carbon released as CO₂ during litter breakdown.
     """
 
-    frc_cLUgrs2P: pint.Quantity = field(
-        default=Q(0.6, "1"),
-        validator=check_units("1"),
-    )
+    frc_cLUgrs2P: pint.Quantity = field(default=Q(0.6, "1"))
     """Fraction of gross deforestation carbon loss from plant pool [dimensionless].
 
     Represents the distribution of carbon lost during land conversion, with this
     fraction coming from plant biomass removal or burning.
     """
 
-    frc_cLUgrs2L: pint.Quantity = field(
-        default=Q(0.3, "1"),
-        validator=check_units("1"),
-    )
+    frc_cLUgrs2L: pint.Quantity = field(default=Q(0.3, "1"))
     """Fraction of gross deforestation carbon loss from litter pool [dimensionless].
 
     Represents carbon lost from litter during land conversion. The remainder
@@ -754,49 +729,33 @@ class CarbonCycleModel:
     and methods for calculating flux partitioning and pool dynamics.
     """
 
-    CplsP0: pint.Quantity = field(
-        default=Q(400, "GtC"),
-        validator=check_units("GtC"),
-    )
+    CplsP0: pint.Quantity = field(default=Q(400, "GtC"))
     """Initial plant carbon pool size [GtC].
 
     Carbon contained in living plant biomass at the start of the simulation
     (time0).
     """
 
-    CplsL0: pint.Quantity = field(
-        default=Q(50, "GtC"),
-        validator=check_units("GtC"),
-    )
+    CplsL0: pint.Quantity = field(default=Q(50, "GtC"))
     """Initial litter carbon pool size [GtC].
 
     Carbon contained in dead plant material (litter) at the start of the simulation
     (time0).
     """
 
-    CplsS0: pint.Quantity = field(
-        default=Q(1550, "GtC"),
-        validator=check_units("GtC"),
-    )
+    CplsS0: pint.Quantity = field(default=Q(1550, "GtC"))
     """Initial soil carbon pool size [GtC].
 
     Carbon contained in soil organic matter at the start of the simulation (time0).
     """
 
-    time0: pint.Quantity = field(
-        default=Q(1850, "yr"),
-        validator=check_units("yr"),
-    )
+    time0: pint.Quantity = field(default=Q(1850, "yr"))
     """Initialization time [yr].
 
     Time point at which the initial pool sizes apply. The default is 1850.
     """
 
-    switch_Cpls: tuple[int, ...] = field(
-        factory=lambda: (1, 1, 1),
-        converter=tuple,
-        validator=check_binary_switches(3),
-    )
+    switch_Cpls: tuple[int, ...] = field(factory=lambda: (1, 1, 1), converter=tuple)
     """Carbon pool switches for [plant, litter, soil] [dimensionless].
 
     These switches are intended only for diagnostics and calibration during
