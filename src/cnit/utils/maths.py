@@ -15,6 +15,14 @@ SOLVER_RTOL = 1e-3
 EQUILIBRIUM_TOL = 1e-12
 
 
+def calculate_allocation(flux, frc2P, frc2L):
+    """Allocate a flux to plant and litter pools and the remainder to soil."""
+    flux2P = flux * frc2P
+    flux2L = flux * frc2L
+    flux2S = flux - flux2P - flux2L
+    return flux2P, flux2L, flux2S
+
+
 def solve_linear_pool(
     time_step,
     initial_pool,
