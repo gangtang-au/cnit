@@ -469,10 +469,10 @@ class NitrogenTurnoverCalculator:
     terrestrial nitrogen cycle based on pool sizes, turnover times, and
     environmental effects. The turnover processes include:
 
-    - Plant nitrogen turnover (nLP): Transfer from plants to litter and soil
-    - Litter nitrogen decomposition (nLD): Transfer from litter to soil pool
-    - Soil nitrogen turnover (nSR): Release from soil organic matter
-    - Mineral nitrogen loss (nLS): Gaseous and leaching losses from mineral pool
+    - Litter production (nLP): Transfer from plants to litter
+    - Litter decomposition (nLD): Transfer from litter to soil
+    - Soil nitrogen turnover (nSR): Release from soil organic matter to the mineral pool
+    - Mineral nitrogen loss (nLS): Gaseous emissions and leaching from the mineral pool
 
     Each flux is controlled by pool size, baseline turnover time, and environmental
     effects including temperature, nitrogen availability, and land use change.
