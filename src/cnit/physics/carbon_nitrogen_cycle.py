@@ -153,8 +153,8 @@ class CarbonNitrogenCycleModel:
     """Calculator for net primary production (NPP) and litter production
     respiration (LPR).
 
-    Computes carbon fixation by plants (NPP) and associated autotrophic respiration
-    (LPR) with environmental modifiers (CO₂, temperature, nitrogen, land use).
+    Calculates NPP and LPR with environmental modifiers for CO₂, temperature,
+    nitrogen and land use.
     """
 
     calc_pu_bnf: NitrogenPUBNFCalculator
@@ -169,17 +169,15 @@ class CarbonNitrogenCycleModel:
     mdl_c_cycle: CarbonCycleModel
     """Carbon cycle model component.
 
-    Solves the carbon pool dynamics (plant, litter, soil) using ODE integration.
-    Receives nitrogen limitation effects from nitrogen cycle and provides NPP for
-    nitrogen demand calculation.
+    Advances plant, litter and soil carbon analytically using the calculated
+    NPP, litter production respiration, land-use fluxes and turnover effects.
     """
 
     mdl_n_cycle: NitrogenCycleModel
     """Nitrogen cycle model component.
 
-    Solves the nitrogen pool dynamics (plant, litter, soil, mineral) using two-stage
-    ODE integration. Receives carbon-driven nitrogen demand and provides nitrogen
-    limitation effects to carbon cycle.
+    Advances plant, litter and soil nitrogen analytically, then supplies their
+    interval-mean net mineralisation to the mineral nitrogen pool.
     """
 
     # Model switches
@@ -1174,7 +1172,7 @@ class CarbonNitrogenCycleModel:
         CflxNPP
             Net primary production [GtC/yr]. Carbon input to system.
         CflxLPR
-            Litter production respiration [GtC/yr]. Autotrophic respiration.
+            Litter production respiration [GtC/yr], included in heterotrophic respiration.
         CflxLUgrs
             Gross land use carbon emissions [GtC/yr]. Carbon output from system.
         CflxLUrgr
@@ -1374,7 +1372,7 @@ class CarbonNitrogenCycleModel:
         CflxNPP
             Net primary production [GtC/yr]. Carbon input flux.
         CflxLPR
-            Litter production respiration [GtC/yr]. Autotrophic respiration.
+            Litter production respiration [GtC/yr], included in heterotrophic respiration.
         CflxLUgrs
             Gross land use carbon emissions [GtC/yr]. Carbon output flux.
         eff_dT_cLP, eff_dT_cLD, eff_dT_cSR
