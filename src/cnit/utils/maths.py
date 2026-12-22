@@ -83,11 +83,3 @@ def solve_linear_pool(
     pool_change = np.diff(pool, axis=0) / time_step
     turnover = influx_mean - pool_change
     return pool, turnover
-
-
-class SolveError(ValueError):
-    """
-    Exception raised when a model can't be solved
-
-    This could occur because the integration has a runaway effect in it
-    """
