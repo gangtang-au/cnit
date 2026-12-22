@@ -977,7 +977,7 @@ class EffectTemperatureCalculator:
         Calculate temperature effects for NPP and litter production respiration (LPR).
 
         Computes multiplicative effect factors representing how temperature changes
-        modify NPP and autotrophic respiration. The NPP effect uses a blended
+        modify NPP and LPR. The NPP effect uses a blended
         exponential-sigmoid formulation to optionally capture both temperature
         limitation and high-temperature stress.
 
@@ -1042,9 +1042,8 @@ class EffectTemperatureCalculator:
 
         where :math:`s_{LPR2dT} = \\mathrm{sns\\_LPR2dT}`.
 
-        Autotrophic respiration (growth and maintenance respiration associated
-        with litter production) typically follows simple exponential temperature
-        dependence with Q10 ~ 2.0-2.5 (:math:`s_{LPR}` ~ 0.07-0.09 K⁻¹).
+        CNit includes LPR in heterotrophic respiration. Its temperature
+        response is exponential, with its own sensitivity.
         """
         # Calculate NPP temperature effect using a combination of exponential and sigmoid models
         exponential_component = np.exp(dT * self.sns_NPP2dT)
