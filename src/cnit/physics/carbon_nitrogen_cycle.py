@@ -169,15 +169,17 @@ class CarbonNitrogenCycleModel:
     mdl_c_cycle: CarbonCycleModel
     """Carbon cycle model component.
 
-    Advances plant, litter and soil carbon analytically using the calculated
-    NPP, litter production respiration, land-use fluxes and turnover effects.
+    Solves the carbon pool dynamics (plant, litter, soil) analytically.
+    Receives nitrogen limitation effects from the nitrogen cycle and provides
+    potential NPP for nitrogen demand calculation.
     """
 
     mdl_n_cycle: NitrogenCycleModel
     """Nitrogen cycle model component.
 
-    Advances plant, litter and soil nitrogen analytically, then supplies their
-    interval-mean net mineralisation to the mineral nitrogen pool.
+    Solves the nitrogen pool dynamics (plant, litter, soil, mineral) analytically.
+    Receives potential NPP from the carbon cycle for nitrogen demand calculation
+    and provides nitrogen limitation effects to the carbon cycle.
     """
 
     # Model switches
