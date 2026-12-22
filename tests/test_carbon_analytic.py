@@ -1,4 +1,4 @@
-"""Check annual carbon transfers independently of the adaptive reference."""
+"""Check annual carbon transfers between pools."""
 
 from unittest.mock import patch
 

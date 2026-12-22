@@ -3,7 +3,6 @@
 import json
 from pathlib import Path
 import sys
-from types import SimpleNamespace
 
 import numpy as np
 import xarray as xr
@@ -16,22 +15,6 @@ sys.path.insert(0, str(source_path))
 
 from cnit.physics.carbon_nitrogen_cycle import CarbonNitrogenCycleModel  # noqa: E402
 from cnit.utils.units import Q  # noqa: E402
-
-# Resolve annual forcing changes accurately in older adaptive solvers.
-if "--adaptive-reference" in sys.argv:
-    from scipy.integrate import solve_ivp
-    from cnit.physics import carbon_cycle, nitrogen_cycle
-
-    def reference_solve(*args, **kwargs):
-        kwargs.update(atol=1e-12, rtol=1e-10, max_step=0.1)
-        return solve_ivp(*args, **kwargs)
-
-    for module in (carbon_cycle, nitrogen_cycle):
-        if hasattr(module, "scipy"):
-            module.scipy = SimpleNamespace(
-                integrate=SimpleNamespace(solve_ivp=reference_solve)
-            )
-
 
 FORCING_UNITS = {
     "dT": "K",

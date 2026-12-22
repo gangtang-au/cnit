@@ -60,7 +60,6 @@ docs = [
 tests = [
     "scipy",
     "pytest",
-    "pytest-regressions[dataframe]",
     "matplotlib",
 ]
 lint = ["ruff"]

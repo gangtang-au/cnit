@@ -12,7 +12,7 @@ dependencies:
   #   notebook: notebook, matplotlib
   #   docs: Sphinx, Read the Docs theme, autodoc type hints, bibtex, nbsphinx,
   #         nbconvert
-  #   tests: SciPy, pytest, pytest-regressions[dataframe], matplotlib
+  #   tests: SciPy, pytest, matplotlib
   #   lint: Ruff
   #   format: Black
   - pip:

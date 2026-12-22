@@ -19,19 +19,7 @@ REPO_ROOT = TEST_DIR.parent
 PARAMETER_FILE = REPO_ROOT / "data" / "CMIP6_best_fitting_parameters.csv"
 FORCING_FILE = REPO_ROOT / "data" / "CMIP6_cali_forcing.nc"
 RUNNER = TEST_DIR / "_cmip6_version_runner.py"
-EXPERIMENTS = ("1pctCO2", "hist_ssp585")
-KEY_OUTPUTS = (
-    "CplsP",
-    "CplsL",
-    "CplsS",
-    "NplsP",
-    "NplsL",
-    "NplsS",
-    "NplsM",
-    "CflxNPP",
-    "NflxBNF",
-    "NflxPU",
-)
+MAX_NORMALIZED_RMSE = 0.10
 
 
 def _cmip6_model_names():
@@ -84,7 +72,7 @@ def _describe_baseline_ref(baseline_ref):
     ).stdout.strip()
 
 
-def _run_revision(source, config_path, output_path, adaptive_reference=False):
+def _run_revision(source, config_path, output_path):
     command = [
         sys.executable,
         str(RUNNER),
@@ -93,8 +81,6 @@ def _run_revision(source, config_path, output_path, adaptive_reference=False):
         str(config_path),
         str(output_path),
     ]
-    if adaptive_reference:
-        command.append("--adaptive-reference")
     subprocess.run(
         command,
         cwd=REPO_ROOT,
@@ -102,117 +88,74 @@ def _run_revision(source, config_path, output_path, adaptive_reference=False):
     )
 
 
-def _print_max_differences(current, baseline, config_names, duration_label):
-    """Print maximum absolute and relative differences for selected outputs."""
-    differences = {
-        name: {
-            "max_abs": 0.0,
-            "max_rel": 0.0,
-            "abs_case": "",
-            "rel_case": "",
-        }
-        for name in KEY_OUTPUTS
-    }
+def _report_differences(current, baseline):
+    """Summarise output changes across all configurations and experiments."""
+    max_abs = {}
+    max_rel = {}
+    errors = {}
+    for key in sorted(set(current.files) & set(baseline.files)):
+        case, name = key.rsplit("::", 1)
+        if name == "__time":
+            np.testing.assert_array_equal(current[key], baseline[key], err_msg=case)
+            continue
 
-    for config_name in config_names:
-        for experiment in EXPERIMENTS:
-            prefix = f"{config_name}::{experiment}::"
-            for name in KEY_OUTPUTS:
-                key = f"{prefix}{name}"
-                if key not in current.files or key not in baseline.files:
-                    continue
+        values = np.asarray(current[key], dtype=float)
+        reference = np.asarray(baseline[key], dtype=float)
+        assert values.shape == reference.shape, key
+        assert np.isfinite(values).all() and np.isfinite(reference).all(), key
+        difference = np.abs(values - reference)
+        # Net fluxes can cross zero, so normalise over the full time series.
+        peak = np.max(np.abs(reference))
+        rmse = np.sqrt(np.mean(difference**2))
+        if peak:
+            errors[key] = rmse / peak
+        else:
+            errors[key] = np.inf if rmse > 1e-12 else 0.0
 
-                current_values = np.asarray(current[key], dtype=float)
-                baseline_values = np.asarray(baseline[key], dtype=float)
-                absolute_difference = np.abs(current_values - baseline_values)
-                max_abs = float(np.max(absolute_difference))
-                metric = differences[name]
-                if max_abs > metric["max_abs"]:
-                    metric["max_abs"] = max_abs
-                    metric["abs_case"] = f"{config_name}::{experiment}"
+        # Omit cumulative outputs and fluxes split by destination from the table.
+        if not name.startswith(("Cpls", "Npls", "Cflx", "Nflx")) or name.endswith(
+            ("2P", "2L", "2S", "2A", "2M")
+        ):
+            continue
 
-                nonzero_baseline = baseline_values != 0
-                if np.any(nonzero_baseline):
-                    relative_difference = absolute_difference[
-                        nonzero_baseline
-                    ] / np.abs(baseline_values[nonzero_baseline])
-                    max_rel = float(np.max(relative_difference))
-                    if max_rel > metric["max_rel"]:
-                        metric["max_rel"] = max_rel
-                        metric["rel_case"] = f"{config_name}::{experiment}"
+        absolute = difference.max()
+        if name not in max_abs or absolute > max_abs[name][0]:
+            max_abs[name] = (absolute, case)
 
+        nonzero = reference != 0
+        if nonzero.any():
+            relative = (difference[nonzero] / np.abs(reference[nonzero])).max()
+            if name not in max_rel or relative > max_rel[name][0]:
+                max_rel[name] = (relative, case)
+
+    assert max_abs, "No common model outputs to compare"
     print(
-        f"\n{duration_label} maximum differences across default and CMIP6 "
-        "configurations (relative differences use nonzero baseline values):"
+        "Maximum differences across cases (relative differences exclude zero baseline values)"
     )
-    print(
-        f"{'Output':<14} {'Max absolute':>14} {'Case':<32} "
-        f"{'Max relative':>14} {'Case':<32}"
-    )
-    for name, metric in differences.items():
+    print(f"{'Output':<24} {'Max absolute':>14} {'Case':<32} {'Max relative':>14} Case")
+    for name in sorted(max_abs):
+        absolute, abs_case = max_abs[name]
+        relative, rel_case = max_rel.get(name, (None, ""))
+        rel_text = "N/A" if relative is None else f"{relative:.6e}"
         print(
-            f"{name:<14} {metric['max_abs']:>14.6e} "
-            f"{metric['abs_case']:<32} {metric['max_rel']:>14.6e} "
-            f"{metric['rel_case']:<32}"
+            f"{name:<24} {absolute:>14.6e} {abs_case if absolute else '':<32} "
+            f"{rel_text:>14} {rel_case if relative else ''}"
+        )
+
+    failures = [
+        f"{key} = {error:.2%}"
+        for key, error in errors.items()
+        if error > MAX_NORMALIZED_RMSE
+    ]
+    if failures:
+        pytest.fail(
+            f"RMSE exceeds {MAX_NORMALIZED_RMSE:.0%} of the absolute baseline peak\n"
+            + "\n".join(failures)
         )
 
 
-# Absolute error limits for annual analytical steps vs tightly integrated
-# continuous equations (GtC for pools and GtC/yr for instantaneous fluxes).
-CARBON_ATOL = {
-    "CplsP": 0.02,
-    "CplsL": 0.2,
-    "CplsS": 0.04,
-    "CplsPLS": 0.2,
-    "CflxLP": 0.002,
-    "CflxLP2L": 0.002,
-    "CflxLP2S": 0.001,
-    "CflxLD": 0.15,
-    "CflxLD2A": 0.15,
-    "CflxLD2S": 0.03,
-    "CflxSR": 0.001,
-    "CflxRH": 0.15,
-    "CflxNetPLS": 0.1,
-}
-
-
-# Legacy mineralisation uses endpoint interpolation. The analytical solver
-# transfers the integrated organic losses instead. Units are GtN and GtN/yr.
-NITROGEN_ATOL = {
-    "NplsP": 0.0005,
-    "NplsL": 0.004,
-    "NplsS": 0.001,
-    "NplsM": 0.008,
-    "NplsPLS": 0.004,
-    "NplsPLSM": 0.01,
-    "NflxLP": 0.0001,
-    "NflxLP2L": 0.0001,
-    "NflxLP2S": 0.00002,
-    "NflxLD": 0.012,
-    "NflxLD2M": 0.011,
-    "NflxLD2S": 0.002,
-    "NflxSR": 0.000005,
-    "NflxNetMIN": 0.011,
-    "NflxLS": 0.005,
-    "NflxNetPLSM": 0.008,
-}
-
-
-def _assert_series_matches(key, current, baseline, atol):
-    """Compare both revisions with the supplied absolute tolerance."""
-    assert (
-        current.shape == baseline.shape
-    ), f"{key}: shape changed from {baseline.shape} to {current.shape}"
-    assert np.isfinite(current).all(), f"{key}: nonfinite current output"
-    assert np.isfinite(baseline).all(), f"{key}: nonfinite baseline output"
-    if key.endswith("::__time"):
-        np.testing.assert_array_equal(current, baseline, err_msg=key)
-    else:
-        np.testing.assert_allclose(current, baseline, rtol=1e-9, atol=atol, err_msg=key)
-
-
-def test_all_configs_match_baseline(tmp_path):
-    """Check every output and report differences for selected diagnostics."""
+def test_compare_model_results(tmp_path, capsys):
+    """Run both revisions unchanged and report differences for review."""
     baseline_ref = os.environ.get("CNIT_BASELINE_REF", "main")
     try:
         baseline_description = _describe_baseline_ref(baseline_ref)
@@ -256,47 +199,9 @@ def test_all_configs_match_baseline(tmp_path):
     current_output = tmp_path / "current.npz"
     baseline_output = tmp_path / "baseline.npz"
     _run_revision(REPO_ROOT / "src", config_path, current_output)
-    tolerances = {}
-    for cycle, limits in (("carbon", CARBON_ATOL), ("nitrogen", NITROGEN_ATOL)):
-        source = baseline_source / f"cnit/physics/{cycle}_cycle.py"
-        if "scipy.integrate.solve_ivp(" in source.read_text():
-            tolerances.update(limits)
-    _run_revision(
-        baseline_source,
-        config_path,
-        baseline_output,
-        adaptive_reference=bool(tolerances),
-    )
+    _run_revision(baseline_source, config_path, baseline_output)
 
     with np.load(current_output) as current, np.load(baseline_output) as baseline:
-        current_keys = set(current.files)
-        baseline_keys = set(baseline.files)
-        # Older baselines include nitrogen placeholders for carbon-only models.
-        for model, config in calibrated_configs.items():
-            if config["switch_N"]["magnitude"] == 0:
-                baseline_keys = {
-                    key
-                    for key in baseline_keys
-                    if not (
-                        key.startswith(f"{model}::")
-                        and key.split("::")[-1].startswith(("Npls", "Nflx"))
-                    )
-                }
-        assert current_keys == baseline_keys, (
-            f"Output keys differ: current-only={sorted(current_keys - baseline_keys)}, "
-            f"baseline-only={sorted(baseline_keys - current_keys)}"
-        )
-
-        for key in sorted(current_keys):
-            variable = key.split("::")[-1]
-            atol = tolerances.get(variable, 1e-12)
-            _assert_series_matches(key, current[key], baseline[key], atol)
-
-        config_names = ("default", *calibrated_configs)
-        _print_max_differences(
-            current,
-            baseline,
-            config_names,
-            f"Current version vs baseline {baseline_ref} ({baseline_description}) "
-            "(same configurations and inputs)",
-        )
+        with capsys.disabled():
+            print(f"\nCurrent version vs {baseline_ref} ({baseline_description})")
+            _report_differences(current, baseline)

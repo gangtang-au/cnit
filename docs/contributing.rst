@@ -67,14 +67,15 @@ executed as part of the regular tests to catch example drift. The documentation
 build renders the notebooks with execution disabled, so notebook outputs should
 be saved in the notebook files.
 
-The regression test compares simulation results against the local ``main``
-branch by default. It uses the default configuration and calibrated CMIP6
-configurations. Small numerical differences are permitted within predefined
-tolerances. Investigate any differences that exceed these tolerances.
+The regression test runs the current code and the local ``main`` branch with
+the same forcing and model configurations. The table shows maximum absolute
+and relative differences for pools and fluxes, excluding fluxes split by
+destination. The test checks all shared outputs, including those omitted
+from the table. It fails if the root mean square difference for any series
+exceeds 10% of the largest absolute baseline value over time. For an entirely
+zero baseline, the absolute limit is ``1e-12`` in the output units.
 
-The test reports maximum absolute and relative differences for selected
-pools and fluxes. To compare against a specific release available in the
-local Git repository, run
+To compare against a specific release available in the local Git repository, run
 
 .. code-block:: bash
 
