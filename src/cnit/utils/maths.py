@@ -15,26 +15,39 @@ SOLVER_RTOL = 1e-3
 EQUILIBRIUM_TOL = 1e-12
 
 
-def solve_linear_pool(time_step, initial_pool, net_inflow, tau_eff) -> np.ndarray:
-    """Solve dX/dt = net_inflow - X / tau_eff over successive intervals.
+def solve_linear_pool(
+    time_step,
+    initial_pool,
+    tau_eff,
+    influx_nonturnover,
+    influx_turnover=None,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Solve dX/dt = influx_nonturnover + influx_turnover - X / tau_eff.
 
-    Supply a fixed positive timestep and time-first arrays of inflows and positive
-    turnover times in consistent units. Use infinite turnover time for zero
-    loss. Supply net_inflow and tau_eff with the same time axis and number
-    of dimensions. Their trailing dimensions must broadcast with each other
-    and the initial pool. For example, use (time, 1, 1) for turnover times
-    shared across an inflow grid of shape (time, lat, lon).
+    Use a fixed positive time_step and positive turnover times tau_eff in
+    consistent units. Infinite turnover time represents zero loss.
 
-    The trajectory includes the initial value. Two samples give one step.
+    influx_nonturnover is the signed net flux from other processes, sampled
+    at each timestamp and interpolated linearly. influx_turnover is the mean
+    incoming turnover from upstream pools, held constant within each interval.
+    It defaults to zero.
 
-    Each interval uses linear inflow and a constant loss rate equal to the
+    Use time-first arrays with matching ranks and broadcastable trailing axes.
+    For example, a grid can use (n_time, 1, 1) for tau_eff, (n_time, lat, lon)
+    for influx_nonturnover and (n_time - 1, lat, lon) for influx_turnover.
+
+    Return the pool at all n_time timestamps, including the initial value,
+    and the mean outgoing turnover rate over each of the n_time - 1 intervals.
+    Two samples give one step.
+
+    Each interval uses linear influx and a constant loss rate equal to the
     mean of the two endpoint rates. The fraction of the initial pool that
-    survives the interval is exp(-time_step / tau_interval). The retained inflow
-    has two contributions. The starting inflow rate is multiplied by
-    coeff_constant (units of time), and the slope of the inflow rate is
+    survives the interval is exp(-time_step / tau_interval). The retained influx
+    has two contributions. The starting influx rate is multiplied by
+    coeff_constant (units of time), and the slope of the influx rate is
     multiplied by coeff_linear (units of time squared).
     """
-    inflow = np.asarray(net_inflow)
+    influx = np.asarray(influx_nonturnover)
     tau = np.asarray(tau_eff)
 
     # Average the endpoint loss rates for each interval.
@@ -53,15 +66,25 @@ def solve_linear_pool(time_step, initial_pool, net_inflow, tau_eff) -> np.ndarra
     coeff_linear[small] = 0.5 * time_step**2 * (1 - decay[small] / 3)
 
     # Keep the two contributions separate to preserve the order of addition.
-    inflow_constant = inflow[:-1] * coeff_constant
-    inflow_linear = (np.diff(inflow, axis=0) / time_step) * coeff_linear
+    influx_start = influx[:-1]
+    influx_mean = 0.5 * (influx[:-1] + influx[1:])
+    if influx_turnover is not None:
+        influx_start = influx_start + influx_turnover
+        influx_mean = influx_mean + influx_turnover
 
-    shape = np.broadcast_shapes(np.shape(initial_pool), inflow_constant.shape[1:])
-    pool = np.empty((len(inflow), *shape))
+    influx_constant = influx_start * coeff_constant
+    influx_linear = (np.diff(influx, axis=0) / time_step) * coeff_linear
+
+    shape = np.broadcast_shapes(np.shape(initial_pool), influx_constant.shape[1:])
+    pool = np.empty((len(influx), *shape))
     pool[0] = initial_pool
-    for i in range(len(inflow) - 1):
-        pool[i + 1] = pool[i] * survival[i] + inflow_constant[i] + inflow_linear[i]
-    return pool
+    for i in range(len(influx) - 1):
+        pool[i + 1] = pool[i] * survival[i] + influx_constant[i] + influx_linear[i]
+
+    # Recover the mean turnover rate from the pool balance.
+    pool_change = np.diff(pool, axis=0) / time_step
+    turnover = influx_mean - pool_change
+    return pool, turnover
 
 
 class PackedLinearInterpolator:
