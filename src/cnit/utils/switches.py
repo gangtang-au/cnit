@@ -7,6 +7,7 @@ import numpy as np
 
 def check_binary_switches(
     expected_length: Optional[int] = None,
+    ordered: bool = False,
 ) -> Callable[[Any, Any, Any], None]:
     """Validate a scalar dimensionless quantity or a fixed-length pool switch sequence."""
     shape = () if expected_length is None else (expected_length,)
@@ -25,6 +26,9 @@ def check_binary_switches(
             raise ValueError(
                 f"{name} must contain exactly {expected_length} values of 0 or 1."
             )
+
+        if ordered and any(left < right for left, right in zip(value, value[1:])):
+            raise ValueError(f"{name}: active pools must precede frozen pools.")
 
     return validate
 

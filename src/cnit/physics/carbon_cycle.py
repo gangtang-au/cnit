@@ -14,7 +14,7 @@ availability, and land use change.
   production, litter decomposition, soil respiration) based on pool sizes and turnover times
 - :class:`CarbonCycleCalculator`: Handles carbon mass balance and flux partitioning among
   plant, litter, and soil pools using empirical allocation fractions
-- :class:`CarbonCycleModel`: Solves the carbon cycle ODEs using scipy.integrate.solve_ivp
+- :class:`CarbonCycleModel`: Advances the carbon pools analytically over each interval
 - :class:`CarbonCycleModelResult`: Stores and processes carbon cycle simulation results
 
 **Key model features:**
@@ -67,18 +67,11 @@ Key processes:
 from typing import Dict, List
 from attrs import define, field
 import numpy as np
-import scipy
 import xarray as xr
 import pint
 
 from ..utils.units import check_units, Q
-from ..utils.maths import (
-    EQUILIBRIUM_TOL,
-    SOLVER_ATOL,
-    SOLVER_RTOL,
-    SolveError,
-    _make_packed_numeric_interp,
-)
+from ..utils.maths import calculate_allocation, solve_linear_pool
 from ..utils.data_utils import make_dataset_from_var_dict
 from ..utils.switches import check_binary_switches
 
@@ -558,13 +551,12 @@ class CarbonCycleCalculator:
         Use GtC for stocks, years for turnover times and GtC/yr for fluxes.
         Effects and allocation fractions are dimensionless.
         """
-        CflxNPP2P = CflxNPP_GtC_yr * frc_NPP2P
-        CflxNPP2L = CflxNPP_GtC_yr * frc_NPP2L
-        CflxNPP2S = CflxNPP_GtC_yr - CflxNPP2P - CflxNPP2L
-
-        CflxLUgrs2P = CflxLUgrs_GtC_yr * frc_cLUgrs2P
-        CflxLUgrs2L = CflxLUgrs_GtC_yr * frc_cLUgrs2L
-        CflxLUgrs2S = CflxLUgrs_GtC_yr - CflxLUgrs2P - CflxLUgrs2L
+        CflxNPP2P, CflxNPP2L, CflxNPP2S = calculate_allocation(
+            CflxNPP_GtC_yr, frc_NPP2P, frc_NPP2L
+        )
+        CflxLUgrs2P, CflxLUgrs2L, CflxLUgrs2S = calculate_allocation(
+            CflxLUgrs_GtC_yr, frc_cLUgrs2P, frc_cLUgrs2L
+        )
 
         CflxLP2L = CflxLP_GtC_yr * frc_cLP2L
         CflxLP2S = CflxLP_GtC_yr - CflxLP2L
@@ -639,16 +631,12 @@ class CarbonCycleCalculator:
         the atmosphere through respiration processes, which is a key component of
         the terrestrial carbon budget and climate feedbacks.
         """
-        # Calculate component fluxes
-        # Calculate NPP fractions to each pool
-        CflxNPP2P = CflxNPP * self.frc_NPP2P
-        CflxNPP2L = CflxNPP * self.frc_NPP2L
-        CflxNPP2S = CflxNPP - CflxNPP2P - CflxNPP2L
-
-        # Calculate land use emissions fractions
-        CflxLUgrs2P = CflxLUgrs * self.frc_cLUgrs2P
-        CflxLUgrs2L = CflxLUgrs * self.frc_cLUgrs2L
-        CflxLUgrs2S = CflxLUgrs - CflxLUgrs2P - CflxLUgrs2L
+        CflxNPP2P, CflxNPP2L, CflxNPP2S = calculate_allocation(
+            CflxNPP, self.frc_NPP2P, self.frc_NPP2L
+        )
+        CflxLUgrs2P, CflxLUgrs2L, CflxLUgrs2S = calculate_allocation(
+            CflxLUgrs, self.frc_cLUgrs2P, self.frc_cLUgrs2L
+        )
 
         CflxLP2L = CflxLP * self.frc_cLP2L
         CflxLP2S = CflxLP - CflxLP2L
@@ -974,14 +962,17 @@ class CarbonCycleModel:
     switch_Cpls: tuple[int, ...] = field(
         factory=lambda: (1, 1, 1),
         converter=tuple,
-        validator=check_binary_switches(3),
+        validator=check_binary_switches(3, ordered=True),
     )
     """Carbon pool switches for [plant, litter, soil] [dimensionless].
 
-    Use 1 to enable a pool or 0 to freeze it at its initial value. Values other than
-    0 or 1 are invalid. These switches are useful for diagnostic purposes or
-    simplified model configurations. Lists are accepted as input and stored as
-    immutable tuples.
+    These switches are intended only for diagnostics and calibration during
+    model development. For regular simulations, leave all pools enabled
+    (the default).
+
+    Use 1 to enable a pool or 0 to freeze it at its initial value. Active
+    litter requires active plant carbon. Active soil requires both plant
+    and litter carbon. Lists are accepted and stored as immutable tuples.
 
     - switch_Cpls[0]: Plant pool switch
     - switch_Cpls[1]: Litter pool switch
@@ -1007,10 +998,9 @@ class CarbonCycleModel:
         """
         Run the carbon cycle model simulation.
 
-        This method solves the system of ODEs for carbon pool dynamics over the
-        specified time period using scipy.integrate.solve_ivp. Numeric interpolators
-        are built directly from the unit-aware flux and effect series for the
-        solver's adaptive time steps.
+        Solve plant, litter and soil carbon in sequence on an evenly spaced
+        time axis. Pass mean turnover rates between pools within each interval.
+        Report instantaneous fluxes at the output timestamps.
 
         Parameters
         ----------
@@ -1034,9 +1024,8 @@ class CarbonCycleModel:
 
         Raises
         ------
-        SolveError
-            If the numerical ODE solver fails to converge. This can occur due to
-            numerical instability, runaway feedbacks, or inappropriate tolerance settings.
+        ValueError
+            If the first timestamp differs from time0.
 
         Notes
         -----
@@ -1059,21 +1048,9 @@ class CarbonCycleModel:
 
         **Numerical methods:**
 
-        The solver uses scipy.integrate.solve_ivp with:
-
-        - Adaptive time stepping (solver selects appropriate substeps)
-        - Absolute tolerance: 1e-6 GtC
-        - Relative tolerance: 1e-3
-        - Default solver method (typically RK45)
-
-        **Pool switches:**
-
-        Pool dynamics can be selectively disabled using switch_Cpls. When a switch
-        is set to 0, the corresponding pool's rate of change is forced to zero,
-        effectively freezing that pool at its initial value throughout the simulation.
-
-        The flux and effect series are converted to numeric interpolators once before
-        integration, allowing adaptive solver evaluations between output times.
+        Non-turnover inputs vary linearly within each interval. The turnover
+        rate coefficient is the mean of the two endpoint coefficients.
+        Frozen pools retain their initial size and skip integration.
         """
 
         t_eval = time_axis.to("yr").m
@@ -1081,147 +1058,82 @@ class CarbonCycleModel:
         if t_eval[0] != time0:
             raise ValueError(f"time_axis must start at time0: {t_eval[0]} != {time0}")
 
-        t_span = (t_eval[0], t_eval[-1])
+        time_step = t_eval[1] - t_eval[0]
+        turnover = self.calc_c_turnover
+        cycle = self.calc_c_cycle
+        frc_cLP2L = cycle.frc_cLP2L.to("1").m
+        frc_cLD2S = cycle.frc_cLD2S.to("1").m
 
-        # Pack the fluxes and environmental effect factors into a unified interpolator
-        flux_and_effect_t = _make_packed_numeric_interp(
-            [
-                CflxNPP_s,
-                CflxLPR_s,
-                CflxLUgrs_s,
-                eff_dT_cLP_s,
-                eff_dT_cLD_s,
-                eff_dT_cSR_s,
-                eff_N_cLP_s,
-                eff_N_cLD_s,
-                eff_N_cSR_s,
-                eff_LU_cLP_s,
-                eff_LU_cLD_s,
-                eff_LU_cSR_s,
-            ],
-            t_eval,
-            # Three fluxes followed by nine dimensionless turnover effects.
-            ["GtC/yr"] * 3 + ["1"] * 9,
+        # Influx excluding turnover [GtC/yr].
+        CflxNPP = CflxNPP_s.to("GtC/yr").m
+        CflxNPP2P, CflxNPP2L, CflxNPP2S = calculate_allocation(
+            CflxNPP, cycle.frc_NPP2P.to("1").m, cycle.frc_NPP2L.to("1").m
         )
 
-        calc_turnover = self.calc_c_turnover
-        calc_c_cycle = self.calc_c_cycle
+        CflxLUgrs = CflxLUgrs_s.to("GtC/yr").m
+        CflxLUgrs2P, CflxLUgrs2L, CflxLUgrs2S = calculate_allocation(
+            CflxLUgrs, cycle.frc_cLUgrs2P.to("1").m, cycle.frc_cLUgrs2L.to("1").m
+        )
 
-        tau_CplsP_yr = calc_turnover.tau_CplsP.to("yr").m
-        tau_CplsL_yr = calc_turnover.tau_CplsL.to("yr").m
-        tau_CplsS_yr = calc_turnover.tau_CplsS.to("yr").m
-        frc_NPP2P = calc_c_cycle.frc_NPP2P.to("1").m
-        frc_NPP2L = calc_c_cycle.frc_NPP2L.to("1").m
-        frc_cLP2L = calc_c_cycle.frc_cLP2L.to("1").m
-        frc_cLD2S = calc_c_cycle.frc_cLD2S.to("1").m
-        frc_cLUgrs2P = calc_c_cycle.frc_cLUgrs2P.to("1").m
-        frc_cLUgrs2L = calc_c_cycle.frc_cLUgrs2L.to("1").m
+        plant_active, litter_active, soil_active = self.switch_Cpls
+        CplsP0 = self.CplsP0.to("GtC").m
+        CplsL0 = self.CplsL0.to("GtC").m
+        CplsS0 = self.CplsS0.to("GtC").m
 
-        pool_switches = np.asarray(self.switch_Cpls, dtype=float)
-
-        def func_to_solve(t: float, y: np.ndarray) -> np.ndarray:
-            """
-            ODE system function for scipy.integrate.solve_ivp.
-
-            Parameters
-            ----------
-            t
-                Current time [yr] (unitless for solver)
-            y
-                Current state vector [CplsP, CplsL, CplsS] in GtC (unitless for solver)
-
-            Returns
-            -------
-            list
-                Time derivatives [dCplsP/dt, dCplsL/dt, dCplsS/dt] in GtC/yr (unitless)
-            """
-            # Interpolate all fluxes and effect multipliers at continuous time t
-            fluxes_and_effects = flux_and_effect_t(t)
-
-            # Unpack carbon fluxes [GtC/yr]
-            CflxNPP_GtC_yr = fluxes_and_effects[0]
-            CflxLPR_GtC_yr = fluxes_and_effects[1]
-            CflxLUgrs_GtC_yr = fluxes_and_effects[2]
-
-            # Unpack environmental effects [1]
-            eff_dT_cLP = fluxes_and_effects[3]
-            eff_dT_cLD = fluxes_and_effects[4]
-            eff_dT_cSR = fluxes_and_effects[5]
-            eff_N_cLP = fluxes_and_effects[6]
-            eff_N_cLD = fluxes_and_effects[7]
-            eff_N_cSR = fluxes_and_effects[8]
-            eff_LU_cLP = fluxes_and_effects[9]
-            eff_LU_cLD = fluxes_and_effects[10]
-            eff_LU_cSR = fluxes_and_effects[11]
-
-            turnover = calc_turnover.calculate_numeric(
-                CplsP_GtC=y[0],
-                CplsL_GtC=y[1],
-                CplsS_GtC=y[2],
-                tau_CplsP_yr=tau_CplsP_yr,
-                tau_CplsL_yr=tau_CplsL_yr,
-                tau_CplsS_yr=tau_CplsS_yr,
-                eff_dT_cLP=eff_dT_cLP,
-                eff_dT_cLD=eff_dT_cLD,
-                eff_dT_cSR=eff_dT_cSR,
-                eff_N_cLP=eff_N_cLP,
-                eff_N_cLD=eff_N_cLD,
-                eff_N_cSR=eff_N_cSR,
-                eff_LU_cLP=eff_LU_cLP,
-                eff_LU_cLD=eff_LU_cLD,
-                eff_LU_cSR=eff_LU_cSR,
-            )
-
-            dydt = (
-                calc_c_cycle.calculate_dCpls_dt_numeric(
-                    CflxNPP_GtC_yr=CflxNPP_GtC_yr,
-                    CflxLPR_GtC_yr=CflxLPR_GtC_yr,
-                    CflxLP_GtC_yr=turnover["CflxLP"],
-                    CflxLD_GtC_yr=turnover["CflxLD"],
-                    CflxSR_GtC_yr=turnover["CflxSR"],
-                    CflxLUgrs_GtC_yr=CflxLUgrs_GtC_yr,
-                    frc_NPP2P=frc_NPP2P,
-                    frc_NPP2L=frc_NPP2L,
-                    frc_cLP2L=frc_cLP2L,
-                    frc_cLD2S=frc_cLD2S,
-                    frc_cLUgrs2P=frc_cLUgrs2P,
-                    frc_cLUgrs2L=frc_cLUgrs2L,
+        if plant_active:
+            with np.errstate(divide="ignore"):
+                tau_CplsP_eff = turnover.tau_CplsP.to("yr").m / (
+                    eff_dT_cLP_s.to("1").m
+                    * eff_N_cLP_s.to("1").m
+                    * eff_LU_cLP_s.to("1").m
                 )
-                * pool_switches
+            CplsP, CflxLP_mean = solve_linear_pool(
+                time_step,
+                CplsP0,
+                tau_CplsP_eff,
+                influx_nonturnover=CflxNPP2P - CflxLPR_s.to("GtC/yr").m - CflxLUgrs2P,
             )
-            # Preserve equilibrium only when all three pool balances are negligible.
-            if (
-                abs(dydt[0]) < EQUILIBRIUM_TOL
-                and abs(dydt[1]) < EQUILIBRIUM_TOL
-                and abs(dydt[2]) < EQUILIBRIUM_TOL
-            ):
-                dydt[:] = 0
-            return dydt
+        else:
+            CplsP = np.full(t_eval.shape, CplsP0, dtype=float)
 
-        # Solve the system
-        raw = scipy.integrate.solve_ivp(
-            func_to_solve,
-            t_span=t_span,
-            t_eval=t_eval,
-            y0=(
-                self.CplsP0.to("GtC").m,
-                self.CplsL0.to("GtC").m,
-                self.CplsS0.to("GtC").m,
-            ),
-            atol=SOLVER_ATOL,
-            rtol=SOLVER_RTOL,
-        )
-
-        if not raw.success:
-            raise SolveError(
-                f"Model failed to solve (possible runaway feedback)\n{raw}"
+        if litter_active:
+            with np.errstate(divide="ignore"):
+                tau_CplsL_eff = turnover.tau_CplsL.to("yr").m / (
+                    eff_dT_cLD_s.to("1").m
+                    * eff_N_cLD_s.to("1").m
+                    * eff_LU_cLD_s.to("1").m
+                )
+            CplsL, CflxLD_mean = solve_linear_pool(
+                time_step,
+                CplsL0,
+                tau_CplsL_eff,
+                influx_nonturnover=CflxNPP2L - CflxLUgrs2L,
+                influx_turnover=CflxLP_mean * frc_cLP2L,
             )
+        else:
+            CplsL = np.full(t_eval.shape, CplsL0, dtype=float)
 
-        # Create result collection
+        if soil_active:
+            with np.errstate(divide="ignore"):
+                tau_CplsS_eff = turnover.tau_CplsS.to("yr").m / (
+                    eff_dT_cSR_s.to("1").m
+                    * eff_N_cSR_s.to("1").m
+                    * eff_LU_cSR_s.to("1").m
+                )
+            CplsS, _ = solve_linear_pool(
+                time_step,
+                CplsS0,
+                tau_CplsS_eff,
+                influx_nonturnover=CflxNPP2S - CflxLUgrs2S,
+                influx_turnover=CflxLP_mean * (1 - frc_cLP2L) + CflxLD_mean * frc_cLD2S,
+            )
+        else:
+            CplsS = np.full(t_eval.shape, CplsS0, dtype=float)
+
         c_state = {
-            "CplsP": Q(raw.y[0, :], "GtC"),
-            "CplsL": Q(raw.y[1, :], "GtC"),
-            "CplsS": Q(raw.y[2, :], "GtC"),
+            "CplsP": Q(CplsP, "GtC"),
+            "CplsL": Q(CplsL, "GtC"),
+            "CplsS": Q(CplsS, "GtC"),
         }
 
         return CarbonCycleModelResult(

@@ -1175,14 +1175,17 @@ class CarbonNitrogenCycleModelConfig:
     switch_Cpls: tuple[int, ...] = field(
         factory=lambda: (1, 1, 1),
         converter=tuple,
-        validator=check_binary_switches(3),
+        validator=check_binary_switches(3, ordered=True),
     )
     """Carbon pool switches for [plant, litter, soil] [dimensionless].
 
-    Use 1 to enable a pool or 0 to freeze it at its initial value. Values other than
-    0 or 1 are invalid. These switches are useful for diagnostic purposes or
-    simplified model configurations. Lists are accepted as input and stored as
-    immutable tuples.
+    These switches are intended only for diagnostics and calibration during
+    model development. For regular simulations, leave all pools enabled
+    (the default).
+
+    Use 1 to enable a pool or 0 to freeze it at its initial value. Active
+    litter requires active plant carbon. Active soil requires both plant
+    and litter carbon. Lists are accepted and stored as immutable tuples.
 
     - switch_Cpls[0]: Plant pool switch
     - switch_Cpls[1]: Litter pool switch
