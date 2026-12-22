@@ -1,6 +1,5 @@
 """Compare default and calibrated model results with a selected Git baseline."""
 
-import csv
 import json
 import os
 from pathlib import Path
@@ -8,6 +7,7 @@ import subprocess
 import sys
 import tarfile
 
+from _cmip6_cases import FORCING_FILE, PARAMETER_FILE, model_names
 from attrs import fields
 import numpy as np
 import pytest
@@ -16,15 +16,8 @@ from cnit.configs.model_config import CarbonNitrogenCycleModelConfig
 
 TEST_DIR = Path(__file__).parent
 REPO_ROOT = TEST_DIR.parent
-PARAMETER_FILE = REPO_ROOT / "data" / "CMIP6_best_fitting_parameters.csv"
-FORCING_FILE = REPO_ROOT / "data" / "CMIP6_cali_forcing.nc"
 RUNNER = TEST_DIR / "_cmip6_version_runner.py"
 MAX_NORMALIZED_RMSE = 0.10
-
-
-def _cmip6_model_names():
-    with PARAMETER_FILE.open("r", encoding="utf-8", newline="") as csv_file:
-        return csv.DictReader(csv_file).fieldnames[2:]
 
 
 def _serialize_config(config):
@@ -186,7 +179,7 @@ def test_compare_model_results(tmp_path, capsys):
                 model_name=model_name,
             )
         )
-        for model_name in _cmip6_model_names()
+        for model_name in model_names()
     }
     config_path = tmp_path / "configs.json"
     config_path.write_text(

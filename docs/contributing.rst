@@ -81,6 +81,16 @@ To compare against a specific release available in the local Git repository, run
 
    CNIT_BASELINE_REF=v2.4.0 python -m pytest tests/test_model_results_regression.py -q -s
 
+To benchmark both revisions, run
+
+.. code-block:: bash
+
+   CNIT_BENCHMARK=1 python -m pytest tests/test_model_results_regression.py -q -s
+
+Each timing is the median of five batches with preloaded inputs. The first
+reuses the models and the second rebuilds each model before running its two
+experiments. Timings do not affect the test result.
+
 The repository-level ``notebooks/`` directory contains the notebook sources
 used by the documentation build, which stages them in a temporary Sphinx
 source directory.
