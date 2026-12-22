@@ -38,12 +38,24 @@ def test_access_timestep_convergence():
     pools = []
 
     def record(
-        time_step, initial_pool, tau_eff, influx_nonturnover, influx_turnover=None
+        time_step,
+        initial_pool,
+        tau_eff,
+        influx_nonturnover,
+        outflux_nonturnover,
+        influx_turnover=None,
     ):
         assert time_step == 1
-        pools.append((initial_pool, influx_nonturnover, 1 / tau_eff))
+        pools.append(
+            (initial_pool, influx_nonturnover, outflux_nonturnover, 1 / tau_eff)
+        )
         return solve_linear_pool(
-            time_step, initial_pool, tau_eff, influx_nonturnover, influx_turnover
+            time_step,
+            initial_pool,
+            tau_eff,
+            influx_nonturnover,
+            outflux_nonturnover,
+            influx_turnover,
         )
 
     with (
@@ -53,7 +65,7 @@ def test_access_timestep_convergence():
     ):
         result = model.run(**inputs(forcing, name, "hist_ssp585"))
     names = ["CplsP", "CplsL", "CplsS", "NplsP", "NplsL", "NplsS", "NplsM"]
-    initial, influx, rate = map(np.column_stack, zip(*pools))
+    initial, influx, outflux, rate = map(np.column_stack, zip(*pools))
     initial = initial.ravel()
     # Rows receive turnover from columns, in the pool order above.
     transfers = np.zeros((7, 7))
@@ -65,7 +77,7 @@ def test_access_timestep_convergence():
     transfers[5, 4] = config.frc_nLD2S.m
     transfers[6, 4] = 1 - transfers[5, 4]
     transfers[6, 5] = 1
-    reference = continuous_reference(initial, influx, rate, transfers)
+    reference = continuous_reference(initial, influx - outflux, rate, transfers)
     years = np.arange(len(rate))
     annual = result[names].to_array().values.T
     errors = [np.max(np.abs(annual - reference), axis=0)]
@@ -79,6 +91,7 @@ def test_access_timestep_convergence():
                 start,
                 1 / np.interp(time, years, rate[:, j]),
                 np.interp(time, years, influx[:, j]),
+                np.interp(time, years, outflux[:, j]),
                 turnover @ transfers[j],
             )
             annual.append(state[::steps])
