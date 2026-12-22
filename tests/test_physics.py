@@ -1,74 +1,124 @@
 """Check mass conservation and unit conversion."""
 
+from unittest.mock import patch
+
 import numpy as np
 import pint
 import pytest
 
 from cnit.physics.carbon_cycle import (
     CarbonCycleCalculator,
+    CarbonCycleModel,
     CarbonTurnoverCalculator,
 )
 from cnit.physics.nitrogen_cycle import (
     NitrogenCycleCalculator,
+    NitrogenCycleModel,
     NitrogenTurnoverCalculator,
 )
+from cnit.utils.maths import calculate_allocation, solve_linear_pool
 from cnit.utils.units import Q
+
+
+def effects(element):
+    return {
+        f"eff_{driver}_{element.lower()}{flux}_s": Q(np.ones(3), "1")
+        for driver in ("dT", "N", "LU")
+        for flux in ("LP", "LD", "SR")
+    }
 
 
 @pytest.mark.parametrize("land_use", [-1.2, 0.0, 1.2])
 def test_carbon_balance(land_use):
-    fractions = dict(
-        frc_NPP2P=0.6,
-        frc_NPP2L=0.15,
-        frc_cLP2L=0.7,
-        frc_cLD2S=0.4,
-        frc_cLUgrs2P=0.5,
-        frc_cLUgrs2L=0.2,
+    # Route all litter to soil and suppress soil respiration.
+    model = CarbonCycleModel(
+        CarbonTurnoverCalculator(), CarbonCycleCalculator(frc_cLD2S=Q(1, "1"))
     )
-    calc = CarbonCycleCalculator()
-    npp, lpr, lp, ld, sr = 55.0, 2.1, 30.0, 20.0, 16.0
-    fluxes = (npp, lpr, lp, ld, sr, land_use)
-    actual = calc.calculate_dCpls_dt_numeric(*fluxes, **fractions)
-    # Internal transfers cancel when the three stocks are summed.
-    respiration = ld * (1 - fractions["frc_cLD2S"]) + sr
+    modifiers = effects("C")
+    modifiers["eff_dT_cSR_s"] = Q(np.zeros(3), "1")
+    npp = Q([55.0, 50.0, 60.0], "GtC/yr").to("MtC/day")
+    result = model.run(
+        Q([1850, 1850.5, 1851], "yr"),
+        npp,
+        Q(np.full(3, 2.1), "GtC/yr"),
+        Q(np.full(3, land_use), "GtC/yr"),
+        **modifiers,
+    )
+    total = sum(pool.to("GtC").m for pool in result.c_state.values())
     np.testing.assert_allclose(
-        actual.sum(), npp - lpr - respiration - land_use, atol=1e-13
+        np.diff(total) / 0.5,
+        np.array([52.5, 55]) - 2.1 - land_use,
+        atol=1e-12,
+        rtol=1e-12,
+    )
+
+
+def nitrogen_run(model, land_use=0.0):
+    # Disable mineral losses to isolate the external nitrogen budget.
+    def flux(values):
+        return Q(np.broadcast_to(values, (3,)), "GtN/yr").to("MtN/day")
+
+    return model.run(
+        Q([1850, 1850.5, 1851], "yr"),
+        NflxPU_s=flux([1.1, 1.3, 1.2]),
+        NflxBNF_s=flux([0.15, 0.25, 0.35]),
+        NflxAD_s=flux(0.09),
+        NflxFT_s=flux(0.04),
+        NflxLUgrs_s=flux(land_use),
+        NflxLUmin_s=flux(0.01),
+        eff_dT_nLSgas_s=Q(np.zeros(3), "1"),
+        **effects("N"),
     )
 
 
 @pytest.mark.parametrize("land_use", [-0.02, 0.0, 0.02])
 def test_nitrogen_balance(land_use):
-    fractions = dict(
-        frc_PU2P=0.65,
-        frc_PU2L=0.2,
-        frc_BNF2P=0.5,
-        frc_BNF2L=0.1,
-        frc_nLP2L=0.8,
-        frc_nLD2S=0.35,
-        frc_nLUgrs2P=0.7,
-        frc_nLUgrs2L=0.15,
+    turnover = NitrogenTurnoverCalculator(frc_nLSgas=Q(1, "1"), tau_NplsL=Q(0.1, "yr"))
+    model = NitrogenCycleModel(turnover, NitrogenCycleCalculator())
+    result = nitrogen_run(model, land_use)
+    total = sum(pool.to("GtN").m for pool in result.n_state.values())
+    # Plant uptake and mineralisation must cancel across the four pools.
+    np.testing.assert_allclose(
+        np.diff(total) / 0.5,
+        np.array([0.2, 0.3]) + 0.09 + 0.04 - land_use - 0.01,
+        atol=1e-12,
+        rtol=1e-12,
     )
-    calc = NitrogenCycleCalculator()
-    pu, bnf, lp, ld, sr = 1.1, 0.15, 0.6, 0.45, 0.7
-    fluxes = (pu, bnf, lp, ld, sr, land_use)
-    organic = calc.calculate_dNplsPLS_dt_numeric(*fluxes, **fractions)
+
+
+def test_mineral_loss():
     turnover = NitrogenTurnoverCalculator(
         tau_NplsM=Q(0.25, "yr"), frc_nLSgas=Q(0.3, "1")
     )
     loss = turnover.calculate_nLS(Q(0.08, "GtN"), Q(1.2, "1"))["NflxLS"]
-    ls = loss.to("GtN/yr").m
-    np.testing.assert_allclose(ls, 0.08 / 0.25 * (0.3 * 1.2 + 0.7), rtol=1e-13)
-
-    ad, ft, lu_min = 0.09, 0.04, 0.01
-    net_min = ld * (1 - fractions["frc_nLD2S"]) + sr
-    mineral_fluxes = (pu, net_min, ls, ad, ft, lu_min)
-    (mineral,) = calc.calculate_dNplsM_dt(*(Q(x, "GtN/yr") for x in mineral_fluxes))
-    # Uptake and mineralisation are internal to the four-pool system.
     np.testing.assert_allclose(
-        organic.sum() + mineral.to("GtN/yr").m,
-        bnf + ad + ft - ls - land_use - lu_min,
-        atol=1e-13,
+        loss.to("GtN/yr").m, 0.08 / 0.25 * (0.3 * 1.2 + 0.7), rtol=1e-13
     )
+
+
+@pytest.mark.parametrize("count", range(5))
+def test_only_active_nitrogen_pools_reach_solver(count):
+    switches = (1,) * count + (0,) * (4 - count)
+    model = NitrogenCycleModel(
+        NitrogenTurnoverCalculator(), NitrogenCycleCalculator(), switch_Npls=switches
+    )
+    with patch(
+        "cnit.physics.nitrogen_cycle.solve_linear_pool", wraps=solve_linear_pool
+    ) as solve:
+        state = nitrogen_run(model).n_state
+    assert solve.call_count == count
+    for key in ("NplsP", "NplsL", "NplsS", "NplsM")[count:]:
+        np.testing.assert_array_equal(state[key].m, getattr(model, key + "0").m)
+
+
+@pytest.mark.parametrize("switches", [(0, 1, 0, 0), (1, 0, 1, 0), (1, 1, 0, 1)])
+def test_nitrogen_requires_active_upstream_pools(switches):
+    with pytest.raises(ValueError, match="active pools must precede"):
+        NitrogenCycleModel(
+            NitrogenTurnoverCalculator(),
+            NitrogenCycleCalculator(),
+            switch_Npls=switches,
+        )
 
 
 @pytest.mark.parametrize("element", ["C", "N"])
@@ -88,27 +138,6 @@ def test_turnover_arrays_use_current_times_in_years(element):
         )
 
 
-@pytest.mark.parametrize("element", ["C", "N"])
-def test_pool_balance_converts_arrays_and_restores_units(element):
-    if element == "C":
-        calculate = CarbonCycleCalculator(frc_cLD2S=Q(50, "percent")).calculate_dCpls_dt
-        sign = -1
-    else:
-        calculate = NitrogenCycleCalculator(
-            frc_nLD2S=Q(50, "percent")
-        ).calculate_dNplsPLS_dt
-        sign = 1
-    fluxes = np.arange(12.0, dtype=float).reshape(6, 2)
-    unit = f"Gt{element}/yr"
-    rates = calculate(*(Q(x, unit).to(f"Mt{element}/day") for x in fluxes))
-    assert len(rates) == 3
-    assert all(rate.units == Q(1, unit).units for rate in rates)
-    # LPR removes carbon, while BNF adds nitrogen. Half of LD goes to soil.
-    uptake, second_flux, _, ld, sr, land_use = fluxes
-    expected = uptake + sign * second_flux - 0.5 * ld - sr - land_use
-    np.testing.assert_allclose(sum(rate.m for rate in rates), expected)
-
-
 @pytest.mark.parametrize(
     "factory, name",
     [(CarbonCycleCalculator, "frc_NPP2P"), (NitrogenCycleCalculator, "frc_PU2P")],
@@ -118,13 +147,7 @@ def test_fraction_units_are_preserved_and_converted_for_calculation(factory, nam
     assert getattr(calc, name).units == Q(1, "percent").units
     setattr(calc, name, Q(25, "percent"))
     assert getattr(calc, name).m == 25
-    if name == "frc_NPP2P":
-        rates = calc.calculate_dCpls_dt(*(Q(x, "GtC/yr") for x in (4, 0, 0, 0, 0, 0)))
-        assert rates[0] == Q(1, "GtC/yr")
-    else:
-        rates = calc.calculate_dNplsPLS_dt(
-            *(Q(x, "GtN/yr") for x in (4, 0, 0, 0, 0, 0))
-        )
-        assert rates[0] == Q(1, "GtN/yr")
+    plant, _, _ = calculate_allocation(Q(4, "GtC/yr"), getattr(calc, name), Q(0, "1"))
+    assert plant == Q(1, "GtC/yr")
     with pytest.raises(pint.DimensionalityError):
         setattr(calc, name, Q(1, "yr"))

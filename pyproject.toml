@@ -37,7 +37,6 @@ classifiers = [
 ]
 dependencies = [
     "numpy",
-    "scipy",
     "xarray >=2023.6.0",
     "netCDF4",
     "attrs",
@@ -59,6 +58,7 @@ docs = [
     "nbconvert <7.16.5",
 ]
 tests = [
+    "scipy",
     "pytest",
     "pytest-regressions[dataframe]",
     "matplotlib",

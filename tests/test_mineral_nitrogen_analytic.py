@@ -66,19 +66,17 @@ def test_analytic_mineral_nitrogen_matches_high_accuracy_ode_reference(
         eff_LU_nSR_s=Q(ones, "1"),
     )
 
-    # Reconstruct the mineral-pool source term from the organic-pool trajectory.
-    litter = result.n_state["NplsL"].to("GtN").m
-    soil = result.n_state["NplsS"].to("GtN").m
-    net_mineralization = (
-        litter
-        / turnover.tau_NplsL.to("yr").m
-        * (1 - model.calc_n_cycle.frc_nLD2S.to("1").m)
-        + soil / turnover.tau_NplsS.to("yr").m
+    # Recover interval mineralisation independently from total organic N.
+    organic = sum(
+        result.n_state[key].to("GtN").m for key in ("NplsP", "NplsL", "NplsS")
     )
-    net_inflow = deposition + fertilizer + net_mineralization - uptake
+    inputs = uptake + fixation
+    mineralisation = (inputs[:-1] + inputs[1:]) / 2 - np.diff(organic) / np.diff(time)
+    external = deposition + fertilizer - uptake
 
     def mineral_pool_rhs(t, state):
-        inflow = np.interp(t, time, net_inflow)
+        i = min(np.searchsorted(time[1:], t), len(mineralisation) - 1)
+        inflow = np.interp(t, time, external) + mineralisation[i]
         temperature_effect = np.interp(t, time, gas_effect)
         loss_rate = (
             turnover.frc_nLSgas.to("1").m * temperature_effect

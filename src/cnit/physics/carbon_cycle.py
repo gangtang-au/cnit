@@ -935,6 +935,7 @@ class CarbonCycleModel:
         CplsL0 = self.CplsL0.to("GtC").m
         CplsS0 = self.CplsS0.to("GtC").m
 
+        # Turnover fluxes used for integration are interval averages.
         if plant_active:
             with np.errstate(divide="ignore"):
                 tau_CplsP_eff = turnover.tau_CplsP.to("yr").m / (
@@ -942,7 +943,7 @@ class CarbonCycleModel:
                     * eff_N_cLP_s.to("1").m
                     * eff_LU_cLP_s.to("1").m
                 )
-            CplsP, CflxLP_mean = solve_linear_pool(
+            CplsP, CflxLP = solve_linear_pool(
                 time_step,
                 CplsP0,
                 tau_CplsP_eff,
@@ -958,12 +959,12 @@ class CarbonCycleModel:
                     * eff_N_cLD_s.to("1").m
                     * eff_LU_cLD_s.to("1").m
                 )
-            CplsL, CflxLD_mean = solve_linear_pool(
+            CplsL, CflxLD = solve_linear_pool(
                 time_step,
                 CplsL0,
                 tau_CplsL_eff,
                 influx_nonturnover=CflxNPP2L - CflxLUgrs2L,
-                influx_turnover=CflxLP_mean * frc_cLP2L,
+                influx_turnover=CflxLP * frc_cLP2L,
             )
         else:
             CplsL = np.full(t_eval.shape, CplsL0, dtype=float)
@@ -980,19 +981,17 @@ class CarbonCycleModel:
                 CplsS0,
                 tau_CplsS_eff,
                 influx_nonturnover=CflxNPP2S - CflxLUgrs2S,
-                influx_turnover=CflxLP_mean * (1 - frc_cLP2L) + CflxLD_mean * frc_cLD2S,
+                influx_turnover=CflxLP * (1 - frc_cLP2L) + CflxLD * frc_cLD2S,
             )
         else:
             CplsS = np.full(t_eval.shape, CplsS0, dtype=float)
 
-        c_state = {
-            "CplsP": Q(CplsP, "GtC"),
-            "CplsL": Q(CplsL, "GtC"),
-            "CplsS": Q(CplsS, "GtC"),
-        }
-
         return CarbonCycleModelResult(
-            c_state=c_state,
+            c_state={
+                "CplsP": Q(CplsP, "GtC"),
+                "CplsL": Q(CplsL, "GtC"),
+                "CplsS": Q(CplsS, "GtC"),
+            },
             calc_c_turnover=self.calc_c_turnover,
             calc_c_cycle=self.calc_c_cycle,
             time_axis=time_axis,

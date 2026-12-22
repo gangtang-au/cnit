@@ -190,23 +190,23 @@ def test_csv_rejects_zero_plant_pool_with_nitrogen_enabled(tmp_path):
 
 def test_switches_are_immutable_but_can_be_reassigned():
     config = CarbonNitrogenCycleModelConfig.from_dict(
-        {"switch_Cpls": [0, 1, 0], "switch_Npls": [1, 0, 1, 0]}
+        {"switch_Cpls": [1, 0, 0], "switch_Npls": [1, 1, 0, 0]}
     )
     model = CarbonCycleModel(
         CarbonTurnoverCalculator(),
         CarbonCycleCalculator(),
-        switch_Cpls=[0, 1, 0],
+        switch_Cpls=[1, 0, 0],
     )
     nitrogen_model = NitrogenCycleModel(
         NitrogenTurnoverCalculator(),
         NitrogenCycleCalculator(),
-        switch_Npls=[1, 0, 1, 0],
+        switch_Npls=[1, 1, 0, 0],
     )
 
-    assert config.switch_Cpls == (0, 1, 0)
-    assert config.switch_Npls == (1, 0, 1, 0)
-    assert model.switch_Cpls == (0, 1, 0)
-    assert nitrogen_model.switch_Npls == (1, 0, 1, 0)
+    assert config.switch_Cpls == (1, 0, 0)
+    assert config.switch_Npls == (1, 1, 0, 0)
+    assert model.switch_Cpls == (1, 0, 0)
+    assert nitrogen_model.switch_Npls == (1, 1, 0, 0)
 
     with pytest.raises(TypeError):
         config.switch_Cpls[0] = 1
@@ -215,13 +215,13 @@ def test_switches_are_immutable_but_can_be_reassigned():
     with pytest.raises(TypeError):
         nitrogen_model.switch_Npls[0] = 0
 
-    config.switch_Cpls = [1, 0, 1]
-    assert config.switch_Cpls == (1, 0, 1)
+    config.switch_Cpls = [1, 1, 0]
+    assert config.switch_Cpls == (1, 1, 0)
     with pytest.raises(ValueError, match="0 or 1"):
         config.switch_Cpls = [1, 2, 1]
 
-    model.switch_Cpls = [1, 0, 1]
-    assert model.switch_Cpls == (1, 0, 1)
+    model.switch_Cpls = [1, 1, 0]
+    assert model.switch_Cpls == (1, 1, 0)
 
     with pytest.raises(ValueError, match="0 or 1"):
         model.switch_Cpls = [1, 2, 1]

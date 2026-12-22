@@ -7,12 +7,12 @@ dependencies:
   - pandoc
   - pip
   # Install CNit in editable mode. Pip reads the runtime dependencies
-  # (NumPy, SciPy, xarray, netCDF4, attrs, openscm-units, and Pint) and these
+  # (NumPy, xarray, netCDF4, attrs, openscm-units, and Pint) and these
   # optional groups from pyproject.toml:
   #   notebook: notebook, matplotlib
   #   docs: Sphinx, Read the Docs theme, autodoc type hints, bibtex, nbsphinx,
   #         nbconvert
-  #   tests: pytest, pytest-regressions[dataframe], matplotlib
+  #   tests: SciPy, pytest, pytest-regressions[dataframe], matplotlib
   #   lint: Ruff
   #   format: Black
   - pip:

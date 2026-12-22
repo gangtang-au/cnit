@@ -14,7 +14,6 @@ import pytest
 
 from cnit.configs.model_config import CarbonNitrogenCycleModelConfig
 
-
 TEST_DIR = Path(__file__).parent
 REPO_ROOT = TEST_DIR.parent
 PARAMETER_FILE = REPO_ROOT / "data" / "CMIP6_best_fitting_parameters.csv"
@@ -85,7 +84,7 @@ def _describe_baseline_ref(baseline_ref):
     ).stdout.strip()
 
 
-def _run_revision(source, config_path, output_path):
+def _run_revision(source, config_path, output_path, adaptive_reference=False):
     command = [
         sys.executable,
         str(RUNNER),
@@ -94,6 +93,8 @@ def _run_revision(source, config_path, output_path):
         str(config_path),
         str(output_path),
     ]
+    if adaptive_reference:
+        command.append("--adaptive-reference")
     subprocess.run(
         command,
         cwd=REPO_ROOT,
@@ -156,8 +157,49 @@ def _print_max_differences(current, baseline, config_names, duration_label):
         )
 
 
-def _assert_series_matches(key, current, baseline):
-    """Compare both revisions in the same environment, allowing only round-off."""
+# Absolute error limits for annual analytical steps vs tightly integrated
+# continuous equations (GtC for pools and GtC/yr for instantaneous fluxes).
+CARBON_ATOL = {
+    "CplsP": 0.02,
+    "CplsL": 0.2,
+    "CplsS": 0.04,
+    "CplsPLS": 0.2,
+    "CflxLP": 0.002,
+    "CflxLP2L": 0.002,
+    "CflxLP2S": 0.001,
+    "CflxLD": 0.15,
+    "CflxLD2A": 0.15,
+    "CflxLD2S": 0.03,
+    "CflxSR": 0.001,
+    "CflxRH": 0.15,
+    "CflxNetPLS": 0.1,
+}
+
+
+# Legacy mineralisation uses endpoint interpolation. The analytical solver
+# transfers the integrated organic losses instead. Units are GtN and GtN/yr.
+NITROGEN_ATOL = {
+    "NplsP": 0.0005,
+    "NplsL": 0.004,
+    "NplsS": 0.001,
+    "NplsM": 0.008,
+    "NplsPLS": 0.004,
+    "NplsPLSM": 0.01,
+    "NflxLP": 0.0001,
+    "NflxLP2L": 0.0001,
+    "NflxLP2S": 0.00002,
+    "NflxLD": 0.012,
+    "NflxLD2M": 0.011,
+    "NflxLD2S": 0.002,
+    "NflxSR": 0.000005,
+    "NflxNetMIN": 0.011,
+    "NflxLS": 0.005,
+    "NflxNetPLSM": 0.008,
+}
+
+
+def _assert_series_matches(key, current, baseline, atol):
+    """Compare both revisions with the supplied absolute tolerance."""
     assert (
         current.shape == baseline.shape
     ), f"{key}: shape changed from {baseline.shape} to {current.shape}"
@@ -166,9 +208,7 @@ def _assert_series_matches(key, current, baseline):
     if key.endswith("::__time"):
         np.testing.assert_array_equal(current, baseline, err_msg=key)
     else:
-        np.testing.assert_allclose(
-            current, baseline, rtol=1e-9, atol=1e-12, err_msg=key
-        )
+        np.testing.assert_allclose(current, baseline, rtol=1e-9, atol=atol, err_msg=key)
 
 
 def test_all_configs_match_baseline(tmp_path):
@@ -216,7 +256,17 @@ def test_all_configs_match_baseline(tmp_path):
     current_output = tmp_path / "current.npz"
     baseline_output = tmp_path / "baseline.npz"
     _run_revision(REPO_ROOT / "src", config_path, current_output)
-    _run_revision(baseline_source, config_path, baseline_output)
+    tolerances = {}
+    for cycle, limits in (("carbon", CARBON_ATOL), ("nitrogen", NITROGEN_ATOL)):
+        source = baseline_source / f"cnit/physics/{cycle}_cycle.py"
+        if "scipy.integrate.solve_ivp(" in source.read_text():
+            tolerances.update(limits)
+    _run_revision(
+        baseline_source,
+        config_path,
+        baseline_output,
+        adaptive_reference=bool(tolerances),
+    )
 
     with np.load(current_output) as current, np.load(baseline_output) as baseline:
         current_keys = set(current.files)
@@ -238,7 +288,9 @@ def test_all_configs_match_baseline(tmp_path):
         )
 
         for key in sorted(current_keys):
-            _assert_series_matches(key, current[key], baseline[key])
+            variable = key.split("::")[-1]
+            atol = tolerances.get(variable, 1e-12)
+            _assert_series_matches(key, current[key], baseline[key], atol)
 
         config_names = ("default", *calibrated_configs)
         _print_max_differences(

@@ -14,8 +14,7 @@ deposition, fertilizer application, and land use change.
   litter decomposition, soil respiration, mineral losses) based on pool sizes and turnover times
 - :class:`NitrogenCycleCalculator`: Handles nitrogen mass balance and flux partitioning among
   plant, litter, soil, and mineral pools using empirical allocation fractions
-- :class:`NitrogenCycleModel`: Solves the nitrogen cycle ODEs in two stages using
-  scipy.integrate.solve_ivp
+- :class:`NitrogenCycleModel`: Advances the four nitrogen pools analytically over each interval
 - :class:`NitrogenCycleModelResult`: Stores and processes nitrogen cycle simulation results
 
 **Key model features:**
@@ -43,10 +42,9 @@ deposition, fertilizer application, and land use change.
    nitrogen availability (PUavail) comes from mineralization and external inputs. This
    deficit drives compensatory responses in plant uptake efficiency and biological fixation.
 
-4. **Flux-based mineralization**: Net mineralization is parameterized as a flux-based process
-   rather than relying on explicit mineral pool dynamics. This captures essential nitrogen
-   limitation dynamics without modeling short-term mineral pool fluctuations; the mineral
-   nitrogen pool turnover time is days to weeks.
+4. **Mineralization**: The mineral pool receives the mean nitrogen released
+   by litter and soil over each interval. Reported mineralization uses the
+   instantaneous turnover rates at the output timestamps.
 
 5. **Allocation fractions with cascading**: Empirical allocation fractions represent
    nitrogen transfers through multiple pools within each model timestep. Annual timesteps
@@ -97,21 +95,14 @@ Key processes:
   during land conversion
 """
 
-from typing import Dict, List
+from typing import Dict
 from attrs import define, field
 import numpy as np
-import scipy
 import xarray as xr
 import pint
 
 from ..utils.units import check_units, Q
-from ..utils.maths import (
-    EQUILIBRIUM_TOL,
-    SOLVER_ATOL,
-    SOLVER_RTOL,
-    SolveError,
-    _make_packed_numeric_interp,
-)
+from ..utils.maths import calculate_allocation, solve_linear_pool
 from ..utils.data_utils import make_dataset_from_var_dict
 from ..utils.switches import check_binary_switches
 
@@ -877,234 +868,6 @@ class NitrogenCycleCalculator:
     (1 - frc_nLUgrs2P - frc_nLUgrs2L) comes from the soil pool.
     """
 
-    def calculate_dNplsPLS_dt(
-        self,
-        NflxPU: pint.Quantity,
-        NflxBNF: pint.Quantity,
-        NflxLP: pint.Quantity,
-        NflxLD: pint.Quantity,
-        NflxSR: pint.Quantity,
-        NflxLUgrs: pint.Quantity,
-    ) -> List[pint.Quantity]:
-        """
-        Calculate rate of change for plant, litter, and soil nitrogen pools.
-
-        This method computes the time derivatives of organic nitrogen pools based
-        on inputs (BNF, PU), internal transfers (nLP, nLD), outputs (nSR), and land
-        use changes (nLUgrs). Each input flux is partitioned among pools according
-        to the fractional allocation parameters, which account for nitrogen cascading
-        through multiple pools within the model timestep.
-
-        Parameters
-        ----------
-        NflxPU
-            Plant nitrogen uptake flux [GtN/yr]. Total uptake from mineral pool.
-        NflxBNF
-            Biological nitrogen fixation flux [GtN/yr]. New nitrogen entering system
-            from atmospheric N₂.
-        NflxLP
-            Litter production flux [GtN/yr]. Nitrogen transfer from plant to litter
-            through senescence and mortality.
-        NflxLD
-            Litter decomposition flux [GtN/yr]. Nitrogen release from litter through
-            decomposition.
-        NflxSR
-            Soil respiration flux [GtN/yr]. Nitrogen release from soil organic matter
-            through decomposition (also called soil turnover).
-        NflxLUgrs
-            Gross deforestation nitrogen flux [GtN/yr]. Nitrogen lost from system
-            due to land conversion.
-
-        Returns
-        -------
-            List containing:
-
-            - dNplsP_dt: Rate of change of plant nitrogen pool [GtN/yr]
-            - dNplsL_dt: Rate of change of litter nitrogen pool [GtN/yr]
-            - dNplsS_dt: Rate of change of soil nitrogen pool [GtN/yr]
-
-        Notes
-        -----
-        The pool dynamics follow mass balance equations:
-
-        **Plant pool:**
-
-        .. math::
-
-            \\frac{dN_P}{dt} = BNF \\times f_{BNF2P} + PU \\times f_{PU2P} - nLP -
-            nLUgrs \\times f_{nLUgrs2P}
-
-        **Litter pool:**
-
-        .. math::
-
-            \\frac{dN_L}{dt} = BNF \\times f_{BNF2L} + PU \\times f_{PU2L} +
-            nLP \\times f_{nLP2L} - nLD - nLUgrs \\times f_{nLUgrs2L}
-
-        **Soil pool:**
-
-        .. math::
-
-            \\frac{dN_S}{dt} = BNF \\times f_{BNF2S} + PU \\times f_{PU2S} +
-            nLP \\times f_{nLP2S} + nLD \\times f_{nLD2S} - nSR - nLUgrs \\times f_{nLUgrs2S}
-
-        where:
-
-        - :math:`f_{BNF2S} = 1 - f_{BNF2P} - f_{BNF2L}` represents BNF nitrogen
-          cascading through plant→litter→soil within the model timestep
-        - :math:`f_{PU2S} = 1 - f_{PU2P} - f_{PU2L}` represents uptake nitrogen
-          cascading through plant→litter→soil within the model timestep
-        - :math:`f_{nLP2S} = 1 - f_{nLP2L}` represents rapid litter decomposition
-          directly entering soil within the model timestep
-        - :math:`f_{nLUgrs2S} = 1 - f_{nLUgrs2P} - f_{nLUgrs2L}` (remainder from soil)
-
-        **Allocation fractions and time resolution:**
-
-        All allocation fractions account for the rapid cascade of nitrogen through
-        multiple pools over the model timestep. For example,
-        :math:`f_{PU2S}` does not
-        represent direct allocation from mineral to soil, but rather nitrogen that
-        is taken up by plants, then enters litter through turnover, and subsequently
-        enters soil through decomposition over that model timestep.
-        """
-        result = self.calculate_dNplsPLS_dt_numeric(
-            NflxPU_GtN_yr=NflxPU.to("GtN/yr").m,
-            NflxBNF_GtN_yr=NflxBNF.to("GtN/yr").m,
-            NflxLP_GtN_yr=NflxLP.to("GtN/yr").m,
-            NflxLD_GtN_yr=NflxLD.to("GtN/yr").m,
-            NflxSR_GtN_yr=NflxSR.to("GtN/yr").m,
-            NflxLUgrs_GtN_yr=NflxLUgrs.to("GtN/yr").m,
-            frc_PU2P=self.frc_PU2P.to("1").m,
-            frc_PU2L=self.frc_PU2L.to("1").m,
-            frc_BNF2P=self.frc_BNF2P.to("1").m,
-            frc_BNF2L=self.frc_BNF2L.to("1").m,
-            frc_nLP2L=self.frc_nLP2L.to("1").m,
-            frc_nLD2S=self.frc_nLD2S.to("1").m,
-            frc_nLUgrs2P=self.frc_nLUgrs2P.to("1").m,
-            frc_nLUgrs2L=self.frc_nLUgrs2L.to("1").m,
-        )
-        return [Q(v, "GtN/yr") for v in result]
-
-    def calculate_dNplsPLS_dt_numeric(
-        self,
-        NflxPU_GtN_yr: float,
-        NflxBNF_GtN_yr: float,
-        NflxLP_GtN_yr: float,
-        NflxLD_GtN_yr: float,
-        NflxSR_GtN_yr: float,
-        NflxLUgrs_GtN_yr: float,
-        frc_PU2P: float,
-        frc_PU2L: float,
-        frc_BNF2P: float,
-        frc_BNF2L: float,
-        frc_nLP2L: float,
-        frc_nLD2S: float,
-        frc_nLUgrs2P: float,
-        frc_nLUgrs2L: float,
-    ) -> np.ndarray:
-        """Compute pool balances for scalar or array inputs without Pint.
-
-        Use GtN for stocks, years for turnover times and GtN/yr for fluxes.
-        Effects and allocation fractions are dimensionless.
-        """
-        NflxPU2P = NflxPU_GtN_yr * frc_PU2P
-        NflxPU2L = NflxPU_GtN_yr * frc_PU2L
-        NflxPU2S = NflxPU_GtN_yr - NflxPU2P - NflxPU2L
-
-        NflxBNF2P = NflxBNF_GtN_yr * frc_BNF2P
-        NflxBNF2L = NflxBNF_GtN_yr * frc_BNF2L
-        NflxBNF2S = NflxBNF_GtN_yr - NflxBNF2P - NflxBNF2L
-
-        NflxLUgrs2P = NflxLUgrs_GtN_yr * frc_nLUgrs2P
-        NflxLUgrs2L = NflxLUgrs_GtN_yr * frc_nLUgrs2L
-        NflxLUgrs2S = NflxLUgrs_GtN_yr - NflxLUgrs2P - NflxLUgrs2L
-
-        NflxLP2L = NflxLP_GtN_yr * frc_nLP2L
-        NflxLP2S = NflxLP_GtN_yr - NflxLP2L
-        NflxLD2S = NflxLD_GtN_yr * frc_nLD2S
-
-        return np.array(
-            [
-                NflxBNF2P + NflxPU2P - NflxLP_GtN_yr - NflxLUgrs2P,
-                NflxBNF2L + NflxPU2L + NflxLP2L - NflxLD_GtN_yr - NflxLUgrs2L,
-                NflxBNF2S
-                + NflxPU2S
-                + NflxLP2S
-                + NflxLD2S
-                - NflxSR_GtN_yr
-                - NflxLUgrs2S,
-            ],
-            dtype=float,
-        )
-
-    def calculate_dNplsM_dt(
-        self,
-        NflxPU: pint.Quantity,
-        NflxNetMIN: pint.Quantity,
-        NflxLS: pint.Quantity,
-        NflxAD: pint.Quantity,
-        NflxFT: pint.Quantity,
-        NflxLUmin: pint.Quantity,
-    ) -> List[pint.Quantity]:
-        """
-        Calculate rate of change for mineral nitrogen pool.
-
-        This method computes the time derivative of the mineral nitrogen pool based
-        on inputs (AD, FT, NetMIN), outputs (PU, nLS), and land use changes (nLUmin).
-
-        Parameters
-        ----------
-        NflxPU
-            Plant nitrogen uptake flux [GtN/yr]. Removal of mineral N by plants.
-        NflxNetMIN
-            Net mineralization flux [GtN/yr]. Release of mineral nitrogen from
-            organic matter decomposition (mineralization minus microbial immobilization).
-        NflxLS
-            Nitrogen loss flux from mineral pool [GtN/yr]. Combined gaseous and
-            leaching losses.
-        NflxAD
-            Atmospheric deposition flux [GtN/yr]. External input from wet and dry
-            deposition.
-        NflxFT
-            Fertilizer application flux [GtN/yr]. Anthropogenic input from agricultural
-            fertilization.
-        NflxLUmin
-            Direct mineral nitrogen loss from land use change [GtN/yr]. Mineral N
-            lost during land conversion events.
-
-        Returns
-        -------
-        List[pint. Quantity]
-            List containing [dNplsM_dt] in units of [GtN/yr].
-
-        Notes
-        -----
-        The mineral pool dynamics follow a mass balance equation:
-
-        .. math::
-
-            \\frac{dN_M}{dt} = AD + FT + NetMIN - PU - nLS - nLUmin
-
-        where:
-
-        - :math:`AD` is atmospheric deposition
-        - :math:`FT` is fertilizer application
-        - :math:`NetMIN` is net mineralization (gross mineralization - immobilization)
-        - :math:`PU` is plant uptake
-        - :math:`nLS` is total loss (gaseous + leaching)
-        - :math:`nLUmin` is land use-induced loss
-
-        The mineral nitrogen pool represents plant-available inorganic nitrogen
-        (primarily NH₄⁺ and NO₃⁻) and typically has rapid turnover relative to
-        organic pools. This pool mediates the coupling between organic nitrogen
-        cycling and plant nitrogen demand.
-        """
-
-        # Calculate changes in nitrogen pools
-        dNplsM_dt = NflxAD + NflxFT + NflxNetMIN - NflxPU - NflxLS - NflxLUmin
-
-        return [dNplsM_dt]
-
     def calculate_Nflx_all(
         self,
         NflxPU: pint.Quantity,
@@ -1177,17 +940,17 @@ class NitrogenCycleCalculator:
         This represents the total flux of nitrogen from organic to mineral forms,
         which is the internal source of plant-available nitrogen in the system.
         """
-        NflxPU2P = NflxPU * self.frc_PU2P
-        NflxPU2L = NflxPU * self.frc_PU2L
-        NflxPU2S = NflxPU - NflxPU2P - NflxPU2L
+        NflxPU2P, NflxPU2L, NflxPU2S = calculate_allocation(
+            NflxPU, self.frc_PU2P, self.frc_PU2L
+        )
 
-        NflxBNF2P = NflxBNF * self.frc_BNF2P
-        NflxBNF2L = NflxBNF * self.frc_BNF2L
-        NflxBNF2S = NflxBNF - NflxBNF2P - NflxBNF2L
+        NflxBNF2P, NflxBNF2L, NflxBNF2S = calculate_allocation(
+            NflxBNF, self.frc_BNF2P, self.frc_BNF2L
+        )
 
-        NflxLUgrs2P = NflxLUgrs * self.frc_nLUgrs2P
-        NflxLUgrs2L = NflxLUgrs * self.frc_nLUgrs2L
-        NflxLUgrs2S = NflxLUgrs - NflxLUgrs2P - NflxLUgrs2L
+        NflxLUgrs2P, NflxLUgrs2L, NflxLUgrs2S = calculate_allocation(
+            NflxLUgrs, self.frc_nLUgrs2P, self.frc_nLUgrs2L
+        )
 
         NflxLP2L = NflxLP * self.frc_nLP2L
         NflxLP2S = NflxLP - NflxLP2L
@@ -1579,14 +1342,17 @@ class NitrogenCycleModel:
     switch_Npls: tuple[int, ...] = field(
         factory=lambda: (1, 1, 1, 1),
         converter=tuple,
-        validator=check_binary_switches(4),
+        validator=check_binary_switches(4, ordered=True),
     )
     """Nitrogen pool switches for [plant, litter, soil, mineral] [dimensionless].
 
-    Use 1 to enable a pool or 0 to freeze it at its initial value. Values other than
-    0 or 1 are invalid. These switches are useful for diagnostic purposes or
-    simplified model configurations. Lists are accepted as input and stored as
-    immutable tuples.
+    These switches are intended only for diagnostics and calibration during
+    model development. For regular simulations, leave all pools enabled
+    (the default).
+
+    Use 1 to enable a pool or 0 to freeze it at its initial value. Enable
+    pools in order from plant to litter, soil and mineral nitrogen. Lists
+    are accepted and stored as immutable tuples.
 
     - switch_Npls[0]: Plant pool switch
     - switch_Npls[1]: Litter pool switch
@@ -1617,12 +1383,9 @@ class NitrogenCycleModel:
         """
         Run the nitrogen cycle model simulation.
 
-        This method solves the nitrogen cycle in two stages using scipy.integrate.solve_ivp:
-        (1) Solves organic nitrogen pools (plant, litter, soil) first, then
-        (2) Solves mineral nitrogen pool using net mineralization from stage 1.
-
-        Numeric interpolators are built directly from the unit-aware flux and
-        effect series for the solver's adaptive time steps.
+        Solve plant, litter, soil and mineral nitrogen in sequence on an
+        evenly spaced time axis. Transfer interval-average turnover between
+        pools and report instantaneous fluxes at the output timestamps.
 
         Parameters
         ----------
@@ -1646,9 +1409,8 @@ class NitrogenCycleModel:
 
         Raises
         ------
-        SolveError
-            If the numerical ODE solver fails to converge. This can occur due to
-            numerical instability, runaway feedbacks, or inappropriate tolerance settings.
+        ValueError
+            If the first timestamp differs from time0.
 
         Notes
         -----
@@ -1692,23 +1454,9 @@ class NitrogenCycleModel:
 
         **Numerical methods:**
 
-        Stage 1 uses scipy.integrate.solve_ivp with:
-
-        - Adaptive time stepping (solver selects appropriate substeps)
-        - Absolute tolerance: 1e-6 GtN
-        - Relative tolerance: 1e-3
-        - Default solver method (typically RK45)
-
-        Stage 2 updates the mineral pool analytically over each time interval.
-
-        **Pool switches:**
-
-        Pool dynamics can be selectively disabled using switch_Npls. When a switch
-        is set to 0, the corresponding pool's rate of change is forced to zero,
-        effectively freezing that pool at its initial value throughout the simulation.
-
-        The flux and effect series are converted to numeric interpolators once before
-        integration, allowing adaptive solver evaluations between output times.
+        Non-turnover inputs vary linearly within each interval. Each pool
+        uses the mean of its endpoint loss rates. Frozen pools retain their
+        initial size and skip integration.
         """
 
         t_eval = time_axis.to("yr").m
@@ -1716,202 +1464,108 @@ class NitrogenCycleModel:
         if t_eval[0] != time0:
             raise ValueError(f"time_axis must start at time0: {t_eval[0]} != {time0}")
 
-        t_span = (t_eval[0], t_eval[-1])
+        time_step = t_eval[1] - t_eval[0]
+        turnover = self.calc_n_turnover
+        cycle = self.calc_n_cycle
+        plant_active, litter_active, soil_active, mineral_active = self.switch_Npls
+        frc_nLP2L = cycle.frc_nLP2L.to("1").m
+        frc_nLD2S = cycle.frc_nLD2S.to("1").m
 
-        # Pack the fluxes and environmental effect factors into a unified interpolator
-        flux_and_effect_t = _make_packed_numeric_interp(
-            [
-                NflxPU_s,
-                NflxBNF_s,
-                NflxLUgrs_s,
-                eff_dT_nLP_s,
-                eff_dT_nLD_s,
-                eff_dT_nSR_s,
-                eff_N_nLP_s,
-                eff_N_nLD_s,
-                eff_N_nSR_s,
-                eff_LU_nLP_s,
-                eff_LU_nLD_s,
-                eff_LU_nSR_s,
-            ],
-            t_eval,
-            # Three fluxes followed by nine dimensionless turnover effects.
-            ["GtN/yr"] * 3 + ["1"] * 9,
+        # Influx excluding turnover [GtN/yr].
+        NflxPU = NflxPU_s.to("GtN/yr").m
+        NflxPU2P, NflxPU2L, NflxPU2S = calculate_allocation(
+            NflxPU, cycle.frc_PU2P.to("1").m, cycle.frc_PU2L.to("1").m
+        )
+        NflxBNF = NflxBNF_s.to("GtN/yr").m
+        NflxBNF2P, NflxBNF2L, NflxBNF2S = calculate_allocation(
+            NflxBNF, cycle.frc_BNF2P.to("1").m, cycle.frc_BNF2L.to("1").m
+        )
+        NflxLUgrs = NflxLUgrs_s.to("GtN/yr").m
+        NflxLUgrs2P, NflxLUgrs2L, NflxLUgrs2S = calculate_allocation(
+            NflxLUgrs, cycle.frc_nLUgrs2P.to("1").m, cycle.frc_nLUgrs2L.to("1").m
         )
 
-        calc_turnover = self.calc_n_turnover
-        calc_cycle = self.calc_n_cycle
-
-        tau_NplsP_yr = calc_turnover.tau_NplsP.to("yr").m
-        tau_NplsL_yr = calc_turnover.tau_NplsL.to("yr").m
-        tau_NplsS_yr = calc_turnover.tau_NplsS.to("yr").m
-        tau_NplsM_yr = calc_turnover.tau_NplsM.to("yr").m
-        frc_nLSgas = calc_turnover.frc_nLSgas.to("1").m
-        frc_PU2P = calc_cycle.frc_PU2P.to("1").m
-        frc_PU2L = calc_cycle.frc_PU2L.to("1").m
-        frc_BNF2P = calc_cycle.frc_BNF2P.to("1").m
-        frc_BNF2L = calc_cycle.frc_BNF2L.to("1").m
-        frc_nLUgrs2P = calc_cycle.frc_nLUgrs2P.to("1").m
-        frc_nLUgrs2L = calc_cycle.frc_nLUgrs2L.to("1").m
-        frc_nLP2L = calc_cycle.frc_nLP2L.to("1").m
-        frc_nLD2S = calc_cycle.frc_nLD2S.to("1").m
-
-        pool_switches = np.asarray(self.switch_Npls[:-1], dtype=float)
-
-        def func_to_solve_NplsPLS(t: float, y: np.ndarray) -> np.ndarray:
-            """
-            ODE system function for organic nitrogen pools (stage 1).
-
-            Parameters
-            ----------
-            t
-                Current time [yr] (unitless for solver)
-            y
-                Current state vector [NplsP, NplsL, NplsS] in GtN (unitless for solver)
-
-            Returns
-            -------
-            list
-                Time derivatives [dNplsP/dt, dNplsL/dt, dNplsS/dt] in GtN/yr (unitless)
-            """
-            # Interpolate all fluxes and effect multipliers at continuous time t
-            fluxes_and_effects = flux_and_effect_t(t)
-
-            # Unpack fluxes [GtN/yr]
-            NflxPU_GtN_yr = fluxes_and_effects[0]
-            NflxBNF_GtN_yr = fluxes_and_effects[1]
-            NflxLUgrs_GtN_yr = fluxes_and_effects[2]
-
-            # Unpack environmental effects [1]
-            eff_dT_nLP = fluxes_and_effects[3]
-            eff_dT_nLD = fluxes_and_effects[4]
-            eff_dT_nSR = fluxes_and_effects[5]
-            eff_N_nLP = fluxes_and_effects[6]
-            eff_N_nLD = fluxes_and_effects[7]
-            eff_N_nSR = fluxes_and_effects[8]
-            eff_LU_nLP = fluxes_and_effects[9]
-            eff_LU_nLD = fluxes_and_effects[10]
-            eff_LU_nSR = fluxes_and_effects[11]
-
-            turnover = calc_turnover.calculate_nLPLDSR_numeric(
-                NplsP_GtN=y[0],
-                NplsL_GtN=y[1],
-                NplsS_GtN=y[2],
-                tau_NplsP_yr=tau_NplsP_yr,
-                tau_NplsL_yr=tau_NplsL_yr,
-                tau_NplsS_yr=tau_NplsS_yr,
-                eff_dT_nLP=eff_dT_nLP,
-                eff_dT_nLD=eff_dT_nLD,
-                eff_dT_nSR=eff_dT_nSR,
-                eff_N_nLP=eff_N_nLP,
-                eff_N_nLD=eff_N_nLD,
-                eff_N_nSR=eff_N_nSR,
-                eff_LU_nLP=eff_LU_nLP,
-                eff_LU_nLD=eff_LU_nLD,
-                eff_LU_nSR=eff_LU_nSR,
-            )
-            dydt = (
-                calc_cycle.calculate_dNplsPLS_dt_numeric(
-                    NflxPU_GtN_yr=NflxPU_GtN_yr,
-                    NflxBNF_GtN_yr=NflxBNF_GtN_yr,
-                    NflxLP_GtN_yr=turnover["NflxLP"],
-                    NflxLD_GtN_yr=turnover["NflxLD"],
-                    NflxSR_GtN_yr=turnover["NflxSR"],
-                    NflxLUgrs_GtN_yr=NflxLUgrs_GtN_yr,
-                    frc_PU2P=frc_PU2P,
-                    frc_PU2L=frc_PU2L,
-                    frc_BNF2P=frc_BNF2P,
-                    frc_BNF2L=frc_BNF2L,
-                    frc_nLP2L=frc_nLP2L,
-                    frc_nLD2S=frc_nLD2S,
-                    frc_nLUgrs2P=frc_nLUgrs2P,
-                    frc_nLUgrs2L=frc_nLUgrs2L,
+        NplsP0 = self.NplsP0.to("GtN").m
+        # Turnover fluxes used for integration are interval averages.
+        if plant_active:
+            with np.errstate(divide="ignore"):
+                tau_NplsP_eff = turnover.tau_NplsP.to("yr").m / (
+                    eff_dT_nLP_s.to("1").m
+                    * eff_N_nLP_s.to("1").m
+                    * eff_LU_nLP_s.to("1").m
                 )
-                * pool_switches
+            NplsP, NflxLP = solve_linear_pool(
+                time_step,
+                NplsP0,
+                tau_NplsP_eff,
+                influx_nonturnover=NflxPU2P + NflxBNF2P - NflxLUgrs2P,
             )
-            # Preserve equilibrium only when all three pool balances are negligible.
-            if (
-                abs(dydt[0]) < EQUILIBRIUM_TOL
-                and abs(dydt[1]) < EQUILIBRIUM_TOL
-                and abs(dydt[2]) < EQUILIBRIUM_TOL
-            ):
-                dydt[:] = 0
-            return dydt
-
-        raw = scipy.integrate.solve_ivp(
-            func_to_solve_NplsPLS,
-            t_span=t_span,
-            t_eval=t_eval,
-            y0=(
-                self.NplsP0.to("GtN").m,
-                self.NplsL0.to("GtN").m,
-                self.NplsS0.to("GtN").m,
-            ),
-            atol=SOLVER_ATOL,
-            rtol=SOLVER_RTOL,
-        )
-
-        if not raw.success:
-            raise SolveError(
-                f"Model failed to solve (possible runaway feedback)\n{raw}"
-            )
-
-        res_NplsPLS = {
-            "NplsP": Q(raw.y[0, :], "GtN"),
-            "NplsL": Q(raw.y[1, :], "GtN"),
-            "NplsS": Q(raw.y[2, :], "GtN"),
-        }
-
-        if self.switch_Npls[-1] != 0:
-            # Stage 2: Solve the mineral nitrogen pool analytically.
-            #
-            # Governing equation:
-            #     dNplsM/dt = net_inflow(t) - NplsM(t) / tau_NplsM_eff(t)
-            #
-            # Assume a constant effective turnover time (harmonic mean) and
-            # linearly varying net inflow within each time step. The analytical
-            # solution avoids numerical stiffness for rapid mineral N turnover.
-
-            # Mineralisation from litter and soil [GtN/yr]
-            NflxLD2M = (
-                res_NplsPLS["NplsL"]
-                / self.calc_n_turnover.tau_NplsL
-                * eff_dT_nLD_s
-                * eff_N_nLD_s
-                * eff_LU_nLD_s
-                * (1 - self.calc_n_cycle.frc_nLD2S)
-            )
-            NflxSR = (
-                res_NplsPLS["NplsS"]
-                / self.calc_n_turnover.tau_NplsS
-                * eff_dT_nSR_s
-                * eff_N_nSR_s
-                * eff_LU_nSR_s
-            )
-            NflxNetMIN = NflxLD2M + NflxSR
-
-            # Net inflow to the mineral N pool [GtN/yr]
-            net_inflow = (
-                NflxAD_s.to("GtN/yr").m
-                + NflxFT_s.to("GtN/yr").m
-                + NflxNetMIN.to("GtN/yr").m
-                - NflxPU_s.to("GtN/yr").m
-                - NflxLUmin_s.to("GtN/yr").m
-            )
-
-            # Effective mineral N turnover time [yr]
-            tau_NplsM_eff = tau_NplsM_yr / (
-                frc_nLSgas * eff_dT_nLSgas_s.to("1").m + (1.0 - frc_nLSgas)
-            )
-
-            NplsM = self._solve_mineral_nitrogen(t_eval, net_inflow, tau_NplsM_eff)
-            res_NplsM = {"NplsM": Q(NplsM, "GtN")}
-
         else:
-            res_NplsM = {"NplsM": self.NplsM0 * np.ones(t_eval.shape)}
+            NplsP = np.full(t_eval.shape, NplsP0, dtype=float)
+
+        NplsL0 = self.NplsL0.to("GtN").m
+        if litter_active:
+            with np.errstate(divide="ignore"):
+                tau_NplsL_eff = turnover.tau_NplsL.to("yr").m / (
+                    eff_dT_nLD_s.to("1").m
+                    * eff_N_nLD_s.to("1").m
+                    * eff_LU_nLD_s.to("1").m
+                )
+            NplsL, NflxLD = solve_linear_pool(
+                time_step,
+                NplsL0,
+                tau_NplsL_eff,
+                influx_nonturnover=NflxPU2L + NflxBNF2L - NflxLUgrs2L,
+                influx_turnover=NflxLP * frc_nLP2L,
+            )
+        else:
+            NplsL = np.full(t_eval.shape, NplsL0, dtype=float)
+
+        NplsS0 = self.NplsS0.to("GtN").m
+        if soil_active:
+            with np.errstate(divide="ignore"):
+                tau_NplsS_eff = turnover.tau_NplsS.to("yr").m / (
+                    eff_dT_nSR_s.to("1").m
+                    * eff_N_nSR_s.to("1").m
+                    * eff_LU_nSR_s.to("1").m
+                )
+            NplsS, NflxSR = solve_linear_pool(
+                time_step,
+                NplsS0,
+                tau_NplsS_eff,
+                influx_nonturnover=NflxPU2S + NflxBNF2S - NflxLUgrs2S,
+                influx_turnover=NflxLP * (1 - frc_nLP2L) + NflxLD * frc_nLD2S,
+            )
+        else:
+            NplsS = np.full(t_eval.shape, NplsS0, dtype=float)
+
+        NplsM0 = self.NplsM0.to("GtN").m
+        if mineral_active:
+            frc_nLSgas = turnover.frc_nLSgas.to("1").m
+            with np.errstate(divide="ignore"):
+                tau_NplsM_eff = turnover.tau_NplsM.to("yr").m / (
+                    frc_nLSgas * eff_dT_nLSgas_s.to("1").m + (1 - frc_nLSgas)
+                )
+            NplsM, _ = solve_linear_pool(
+                time_step,
+                NplsM0,
+                tau_NplsM_eff,
+                influx_nonturnover=NflxAD_s.to("GtN/yr").m
+                + NflxFT_s.to("GtN/yr").m
+                - NflxPU
+                - NflxLUmin_s.to("GtN/yr").m,
+                influx_turnover=NflxLD * (1 - frc_nLD2S) + NflxSR,
+            )
+        else:
+            NplsM = np.full(t_eval.shape, NplsM0, dtype=float)
 
         return NitrogenCycleModelResult(
-            n_state=res_NplsPLS | res_NplsM,
+            n_state={
+                "NplsP": Q(NplsP, "GtN"),
+                "NplsL": Q(NplsL, "GtN"),
+                "NplsS": Q(NplsS, "GtN"),
+                "NplsM": Q(NplsM, "GtN"),
+            },
             calc_n_turnover=self.calc_n_turnover,
             calc_n_cycle=self.calc_n_cycle,
             time_axis=time_axis,
@@ -1932,51 +1586,3 @@ class NitrogenCycleModel:
             eff_LU_nLD_s=eff_LU_nLD_s,
             eff_LU_nSR_s=eff_LU_nSR_s,
         )
-
-    def _solve_mineral_nitrogen(
-        self,
-        t_eval: np.ndarray,
-        net_inflow: np.ndarray,
-        tau_NplsM_eff: np.ndarray,
-    ) -> np.ndarray:
-        """Return mineral nitrogen stocks [GtN] at the requested times [yr].
-
-        Each interval uses linearly varying net inflow [GtN/yr] and the
-        harmonic mean of its endpoint turnover times [yr].
-        """
-        # Initialise mineral N pool [GtN]
-        NplsM = np.empty(len(t_eval), dtype=float)
-        NplsM[0] = self.NplsM0.to("GtN").m
-
-        # Analytical integration over each time interval
-        for k in range(len(t_eval) - 1):
-            dt = t_eval[k + 1] - t_eval[k]
-
-            # Harmonic mean of effective turnover times [yr]
-            tau_eff = 2.0 / (1.0 / tau_NplsM_eff[k] + 1.0 / tau_NplsM_eff[k + 1])
-
-            # Fraction of mineral N remaining after turnover
-            decay = dt / tau_eff
-            survival = np.exp(-decay)
-
-            # Integrating-factor coefficients for constant and linear inflow
-            if decay > 1e-4:
-                coeff_constant = tau_eff * (1.0 - survival)
-                coeff_linear = tau_eff * (dt - coeff_constant)
-            else:
-                # Taylor expansions for small decay
-                coeff_constant = dt * (1.0 - 0.5 * decay)
-                coeff_linear = 0.5 * dt**2 * (1.0 - decay / 3.0)
-
-            # Linear interpolation of net inflow
-            inflow_start = net_inflow[k]
-            inflow_slope = (net_inflow[k + 1] - inflow_start) / dt
-
-            # Analytical update of mineral N pool
-            NplsM[k + 1] = (
-                NplsM[k] * survival
-                + inflow_start * coeff_constant
-                + inflow_slope * coeff_linear
-            )
-
-        return NplsM

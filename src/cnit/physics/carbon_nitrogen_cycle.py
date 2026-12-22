@@ -31,6 +31,7 @@ from .nitrogen_cycle import (
 
 from ..configs.model_config import CarbonNitrogenCycleModelConfig
 from ..configs.experiment_config import CarbonNitrogenCycleExperimentConfig
+from ..utils.maths import calculate_allocation
 from ..utils.units import Q
 from ..utils.data_utils import make_dataset_from_var_dict
 
@@ -565,7 +566,8 @@ class CarbonNitrogenCycleModel:
           pools, respectively.
 
         For each pool, 1 enables its dynamics and 0 holds the stock at its
-        initial value. When all pools of a cycle are frozen, the model skips
+        initial value. Active pools must precede frozen pools in each cycle.
+        When all pools of a cycle are frozen, the model skips
         that cycle's solver and its calculation of non-state variables.
 
         With ``switch_N = 1``, nitrogen limitation still applies even when
@@ -954,7 +956,9 @@ class CarbonNitrogenCycleModel:
         when nitrogen is disabled.
         """
         if self.switch_N == 0:
-            inactive = Q(np.broadcast_to(np.nan, np.shape(NflxPUdef.m)), NflxPUdef.units)
+            inactive = Q(
+                np.broadcast_to(np.nan, np.shape(NflxPUdef.m)), NflxPUdef.units
+            )
             return {"NflxPU": inactive, "NflxBNF": inactive}
 
         eff_dT_PU, eff_dT_BNF = self.calc_eff_dT.calculate_eff_dT_PUBNF(dT=dT)
@@ -1440,14 +1444,14 @@ class CarbonNitrogenCycleModel:
         calc_c_cycle = self.mdl_c_cycle.calc_c_cycle
 
         # Calculate NPP fractions to each pool
-        CflxNPP2P = CflxNPP * calc_c_cycle.frc_NPP2P
-        CflxNPP2L = CflxNPP * calc_c_cycle.frc_NPP2L
-        CflxNPP2S = CflxNPP - CflxNPP2P - CflxNPP2L
+        CflxNPP2P, CflxNPP2L, CflxNPP2S = calculate_allocation(
+            CflxNPP, calc_c_cycle.frc_NPP2P, calc_c_cycle.frc_NPP2L
+        )
 
         # Calculate land use emissions fractions
-        CflxLUgrs2P = CflxLUgrs * calc_c_cycle.frc_cLUgrs2P
-        CflxLUgrs2L = CflxLUgrs * calc_c_cycle.frc_cLUgrs2L
-        CflxLUgrs2S = CflxLUgrs - CflxLUgrs2P - CflxLUgrs2L
+        CflxLUgrs2P, CflxLUgrs2L, CflxLUgrs2S = calculate_allocation(
+            CflxLUgrs, calc_c_cycle.frc_cLUgrs2P, calc_c_cycle.frc_cLUgrs2L
+        )
 
         # Calculate equilibrium fluxes
         CflxLP_inverse = self.inverse_turnover_flux(
@@ -1599,19 +1603,20 @@ class CarbonNitrogenCycleModel:
         """
         calc_n_cycle = self.mdl_n_cycle.calc_n_cycle
 
-        NflxPU2P = NflxPU * calc_n_cycle.frc_PU2P
-        NflxPU2L = NflxPU * calc_n_cycle.frc_PU2L
-        NflxPU2S = NflxPU - NflxPU2P - NflxPU2L
+        # Calculate PU partitioning
+        NflxPU2P, NflxPU2L, NflxPU2S = calculate_allocation(
+            NflxPU, calc_n_cycle.frc_PU2P, calc_n_cycle.frc_PU2L
+        )
 
         # Calculate BNF partitioning
-        NflxBNF2P = NflxBNF * calc_n_cycle.frc_BNF2P
-        NflxBNF2L = NflxBNF * calc_n_cycle.frc_BNF2L
-        NflxBNF2S = NflxBNF - NflxBNF2P - NflxBNF2L
+        NflxBNF2P, NflxBNF2L, NflxBNF2S = calculate_allocation(
+            NflxBNF, calc_n_cycle.frc_BNF2P, calc_n_cycle.frc_BNF2L
+        )
 
         # Calculate gross land use emission partitioning
-        NflxLUgrs2P = NflxLUgrs * calc_n_cycle.frc_nLUgrs2P
-        NflxLUgrs2L = NflxLUgrs * calc_n_cycle.frc_nLUgrs2L
-        NflxLUgrs2S = NflxLUgrs - NflxLUgrs2P - NflxLUgrs2L
+        NflxLUgrs2P, NflxLUgrs2L, NflxLUgrs2S = calculate_allocation(
+            NflxLUgrs, calc_n_cycle.frc_nLUgrs2P, calc_n_cycle.frc_nLUgrs2L
+        )
 
         # Calculate equilibrium fluxes
         NflxLP_inverse = self.inverse_turnover_flux(
