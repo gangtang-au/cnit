@@ -931,37 +931,42 @@ class NitrogenCycleCalculator:
 class NitrogenCycleModelResult:
     """Results returned by :meth:`NitrogenCycleModel.run`.
 
-    Stores the time-aligned nitrogen pool states and the flux and effect series used
-    during the simulation. Use :meth:`add_non_state_variables` to calculate derived
-    fluxes and diagnostics and assemble the complete xarray dataset. Attribute
-    descriptions below give the contents and units of the stored values.
+    Stores the simulated nitrogen pool states and interval-average turnover
+    fluxes, along with the input fluxes and environmental effects used in
+    the simulation. Use :meth:`add_non_state_variables` to calculate
+    instantaneous turnover fluxes and other diagnostics and assemble the
+    results into an xarray dataset.
     """
 
     n_state: Dict[str, pint.Quantity]
-    """Nitrogen pool states over time [GtN].
+    """Nitrogen pool states at each timestamp [GtN].
 
-    Dictionary containing time series of nitrogen pools:
+    - ``NplsP``: Plant nitrogen pool
+    - ``NplsL``: Litter nitrogen pool
+    - ``NplsS``: Soil nitrogen pool
+    - ``NplsM``: Mineral nitrogen pool
 
-    - 'NplsP': Plant nitrogen pool
-    - 'NplsL': Litter nitrogen pool
-    - 'NplsS': Soil nitrogen pool
-    - 'NplsM': Mineral nitrogen pool
+    Each time series is aligned with ``time_axis``. Frozen pools retain their
+    initial sizes.
     """
 
     n_turnover_interval_mean: Dict[str, pint.Quantity]
-    """Mean turnover rates for active pools [GtN/yr].
+    """Mean nitrogen turnover fluxes over each interval [GtN/yr].
 
-    Keys are ``NflxLP``, ``NflxLD``, ``NflxSR``, ``NflxLS``. Frozen pools are omitted.
-    Each series has one value per interval. Entry ``i`` covers
-    ``time_axis[i]`` to ``time_axis[i + 1]``. The same flux names in
-    :meth:`add_non_state_variables` refer to instantaneous rates.
+    - ``NflxLP``: Litter production
+    - ``NflxLD``: Litter decomposition
+    - ``NflxSR``: Soil respiration
+    - ``NflxLS``: Mineral loss
+
+    Each time series contains one value per interval between consecutive
+    timestamps (``n - 1`` values for ``n`` timestamps). Frozen pools are omitted.
     """
 
     calc_n_turnover: NitrogenTurnoverCalculator
     """Calculator for nitrogen turnover processes.
 
     Instance of NitrogenTurnoverCalculator containing turnover time parameters
-    and methods for calculating organic matter breakdown and mineral loss fluxes
+    and methods for calculating nitrogen turnover fluxes
     (nLP, nLD, nSR, nLS).
     """
 
@@ -1231,7 +1236,7 @@ class NitrogenCycleModel:
 
     Instance of NitrogenTurnoverCalculator containing turnover time parameters
     (tau_NplsP, tau_NplsL, tau_NplsS, tau_NplsM) and methods for calculating
-    organic matter breakdown and mineral loss fluxes based on pool sizes and
+    nitrogen turnover fluxes based on pool sizes and
     environmental effects.
     """
 
@@ -1359,8 +1364,10 @@ class NitrogenCycleModel:
             Simulation results containing:
 
             - Nitrogen pool time series (NplsP, NplsL, NplsS, NplsM)
+            - Mean turnover rates for active pools in ``n_turnover_interval_mean``
+              (one value per interval between consecutive timestamps)
             - References to calculator instances
-            - All flux and effect series
+            - Input flux and effect series
             - Methods to calculate derived fluxes and diagnostics
 
         Raises
@@ -1410,8 +1417,8 @@ class NitrogenCycleModel:
 
         **Analytical solution**
 
-        The :ref:`pool solver <numerical-solution>` interpolates influx excluding
-        turnover linearly and averages the endpoint loss coefficients.
+        The :ref:`pool solver <numerical-solution>` linearly interpolates influx
+        and outflux excluding turnover and averages the endpoint loss coefficients.
         Downstream pools receive interval-mean turnover. Frozen pools
         retain their initial sizes.
         """
@@ -1457,7 +1464,8 @@ class NitrogenCycleModel:
                 time_step,
                 NplsP0,
                 tau_NplsP_eff,
-                influx_nonturnover=NflxPU2P + NflxBNF2P - NflxLUgrs2P,
+                influx_nonturnover=NflxPU2P + NflxBNF2P,
+                outflux_nonturnover=NflxLUgrs2P,
             )
             n_turnover_interval_mean["NflxLP"] = Q(NflxLP, "GtN/yr")
         else:
@@ -1472,7 +1480,8 @@ class NitrogenCycleModel:
                 time_step,
                 NplsL0,
                 tau_NplsL_eff,
-                influx_nonturnover=NflxPU2L + NflxBNF2L - NflxLUgrs2L,
+                influx_nonturnover=NflxPU2L + NflxBNF2L,
+                outflux_nonturnover=NflxLUgrs2L,
                 influx_turnover=NflxLP * frc_nLP2L,
             )
             n_turnover_interval_mean["NflxLD"] = Q(NflxLD, "GtN/yr")
@@ -1488,7 +1497,8 @@ class NitrogenCycleModel:
                 time_step,
                 NplsS0,
                 tau_NplsS_eff,
-                influx_nonturnover=NflxPU2S + NflxBNF2S - NflxLUgrs2S,
+                influx_nonturnover=NflxPU2S + NflxBNF2S,
+                outflux_nonturnover=NflxLUgrs2S,
                 influx_turnover=NflxLP * (1 - frc_nLP2L) + NflxLD * frc_nLD2S,
             )
             n_turnover_interval_mean["NflxSR"] = Q(NflxSR, "GtN/yr")
@@ -1505,7 +1515,8 @@ class NitrogenCycleModel:
                 time_step,
                 NplsM0,
                 tau_NplsM_eff,
-                influx_nonturnover=NflxAD_s.m + NflxFT_s.m - NflxPU - NflxLUmin_s.m,
+                influx_nonturnover=NflxAD_s.m + NflxFT_s.m,
+                outflux_nonturnover=NflxPU + NflxLUmin_s.m,
                 influx_turnover=NflxLD * (1 - frc_nLD2S) + NflxSR,
             )
             n_turnover_interval_mean["NflxLS"] = Q(NflxLS, "GtN/yr")

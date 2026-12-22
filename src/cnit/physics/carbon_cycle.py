@@ -10,7 +10,7 @@ availability, and land use change.
 
 - :class:`CarbonNPPLPRCalculator`: Calculates net primary production (NPP) and litter
   production respiration (LPR) fluxes with environmental modifiers
-- :class:`CarbonTurnoverCalculator`: Computes organic matter breakdown fluxes (litter
+- :class:`CarbonTurnoverCalculator`: Computes carbon turnover fluxes (litter
   production, litter decomposition, soil respiration) based on pool sizes and turnover times
 - :class:`CarbonCycleCalculator`: Handles carbon mass balance and flux partitioning among
   plant, litter, and soil pools using empirical allocation fractions
@@ -489,36 +489,40 @@ class CarbonCycleCalculator:
 class CarbonCycleModelResult:
     """Results returned by :meth:`CarbonCycleModel.run`.
 
-    Stores the time-aligned carbon pool states and the flux and effect series used
-    during the simulation. Use :meth:`add_non_state_variables` to calculate derived
-    fluxes and diagnostics and assemble the complete xarray dataset. Attribute
-    descriptions below give the contents and units of the stored values.
+    Stores the simulated carbon pool states and interval-average turnover
+    fluxes, along with the input fluxes and environmental effects used in
+    the simulation. Use :meth:`add_non_state_variables` to calculate
+    instantaneous turnover fluxes and other diagnostics and assemble the
+    results into an xarray dataset.
     """
 
     c_state: Dict[str, pint.Quantity]
-    """Carbon pool states over time [GtC].
+    """Carbon pool states at each timestamp [GtC].
 
-    Dictionary containing time series of carbon pools:
+    - ``CplsP``: Plant carbon pool
+    - ``CplsL``: Litter carbon pool
+    - ``CplsS``: Soil carbon pool
 
-    - 'CplsP': Plant carbon pool
-    - 'CplsL': Litter carbon pool
-    - 'CplsS': Soil carbon pool
+    Each time series is aligned with ``time_axis``. Frozen pools retain their
+    initial sizes.
     """
 
     c_turnover_interval_mean: Dict[str, pint.Quantity]
-    """Mean turnover rates for active pools [GtC/yr].
+    """Mean carbon turnover fluxes over each interval [GtC/yr].
 
-    Keys are ``CflxLP``, ``CflxLD``, ``CflxSR``. Frozen pools are omitted.
-    Each series has one value per interval. Entry ``i`` covers
-    ``time_axis[i]`` to ``time_axis[i + 1]``. The same flux names in
-    :meth:`add_non_state_variables` refer to instantaneous rates.
+    - ``CflxLP``: Litter production
+    - ``CflxLD``: Litter decomposition
+    - ``CflxSR``: Soil respiration
+
+    Each time series contains one value per interval between consecutive
+    timestamps (``n - 1`` values for ``n`` timestamps). Frozen pools are omitted.
     """
 
     calc_c_turnover: CarbonTurnoverCalculator
     """Calculator for carbon turnover processes.
 
     Instance of CarbonTurnoverCalculator containing turnover time parameters
-    and methods for calculating organic matter breakdown fluxes (cLP, cLD, cSR).
+    and methods for calculating carbon turnover fluxes (cLP, cLD, cSR).
     """
 
     calc_c_cycle: CarbonCycleCalculator
@@ -739,8 +743,7 @@ class CarbonCycleModel:
     """Calculator for carbon turnover processes.
 
     Instance of CarbonTurnoverCalculator containing turnover time parameters
-    (tau_CplsP, tau_CplsL, tau_CplsS) and methods for calculating organic matter
-    breakdown fluxes based on pool sizes and environmental effects.
+    (tau_CplsP, tau_CplsL, tau_CplsS) and methods for calculating carbon turnover fluxes based on pool sizes and environmental effects.
     """
 
     calc_c_cycle: CarbonCycleCalculator
@@ -851,8 +854,10 @@ class CarbonCycleModel:
             Simulation results containing:
 
             - Carbon pool time series (CplsP, CplsL, CplsS)
+            - Mean turnover rates for active pools in ``c_turnover_interval_mean``
+              (one value per interval between consecutive timestamps)
             - References to calculator instances
-            - All flux and effect series
+            - Input flux and effect series
             - Methods to calculate derived fluxes and diagnostics
 
         Raises
@@ -881,8 +886,8 @@ class CarbonCycleModel:
 
         **Analytical solution**
 
-        The :ref:`pool solver <numerical-solution>` interpolates influx excluding
-        turnover linearly and averages the endpoint loss coefficients.
+        The :ref:`pool solver <numerical-solution>` linearly interpolates influx
+        and outflux excluding turnover and averages the endpoint loss coefficients.
         Downstream pools receive interval-mean turnover. Frozen pools
         retain their initial sizes.
         """
@@ -924,7 +929,8 @@ class CarbonCycleModel:
                 time_step,
                 CplsP0,
                 tau_CplsP_eff,
-                influx_nonturnover=CflxNPP2P - CflxLPR_s.m - CflxLUgrs2P,
+                influx_nonturnover=CflxNPP2P,
+                outflux_nonturnover=CflxLPR_s.m + CflxLUgrs2P,
             )
             c_turnover_interval_mean["CflxLP"] = Q(CflxLP, "GtC/yr")
         else:
@@ -939,7 +945,8 @@ class CarbonCycleModel:
                 time_step,
                 CplsL0,
                 tau_CplsL_eff,
-                influx_nonturnover=CflxNPP2L - CflxLUgrs2L,
+                influx_nonturnover=CflxNPP2L,
+                outflux_nonturnover=CflxLUgrs2L,
                 influx_turnover=CflxLP * frc_cLP2L,
             )
             c_turnover_interval_mean["CflxLD"] = Q(CflxLD, "GtC/yr")
@@ -955,7 +962,8 @@ class CarbonCycleModel:
                 time_step,
                 CplsS0,
                 tau_CplsS_eff,
-                influx_nonturnover=CflxNPP2S - CflxLUgrs2S,
+                influx_nonturnover=CflxNPP2S,
+                outflux_nonturnover=CflxLUgrs2S,
                 influx_turnover=CflxLP * (1 - frc_cLP2L) + CflxLD * frc_cLD2S,
             )
             c_turnover_interval_mean["CflxSR"] = Q(CflxSR, "GtC/yr")
