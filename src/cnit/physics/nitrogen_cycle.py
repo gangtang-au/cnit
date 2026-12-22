@@ -519,11 +519,12 @@ class NitrogenTurnoverCalculator:
         default=Q(1, "1"),
         validator=check_units("1"),
     )
-    """Fraction of mineral nitrogen loss occurring as gaseous loss [dimensionless].
-    Partitions total mineral nitrogen loss between gaseous pathways (denitrification,
-    volatilization) and leaching. Values range from 0 (all leaching) to 1 (all
-    gaseous).
-    Only gaseous losses are temperature-sensitive in this formulation.
+    """Fraction of mineral nitrogen loss that is sensitive to temperature
+    (e.g., gaseous emissions) [dimensionless].
+
+    The remaining fraction represents leaching, which is assumed to be
+    temperature-insensitive. Values range from 0 (all leaching) to 1
+    (all gaseous emissions).
     """
 
     def calculate_nLPLDSR(
@@ -650,36 +651,24 @@ class NitrogenTurnoverCalculator:
 
         Notes
         -----
-        The following formula is used:
+        Before accounting for temperature, CNit calculates the total mineral
+        nitrogen loss rate as :math:`N_M / \\tau_{N_M}`, where :math:`N_M` is the
+        mineral nitrogen pool size and :math:`\\tau_{N_M}` is its turnover time.
+
+        CNit divides this rate into two parts.
+
+        - The fraction :math:`f_{gas}` (``frc_nLSgas``) represents gaseous losses,
+          such as denitrification and ammonia volatilization. CNit multiplies
+          this part by the temperature effect :math:`\\epsilon_{T(nLSgas)}`.
+        - The remaining fraction :math:`1 - f_{gas}` represents leaching.
+          CNit assumes that this part is insensitive to temperature.
+
+        The total loss rate after accounting for temperature is
 
         .. math::
 
-            nLS = \\frac{N_M}{\\tau_{N_M}} \\times \\left( f_{gas} \\times
-            \\epsilon_{T(nLSgas)} + (1 - f_{gas}) \\right)
-
-        where:
-
-        - :math:`N_M` is the mineral nitrogen pool size
-        - :math:`\\tau_{N_M}` is the mineral nitrogen pool turnover time
-        - :math:`f_{gas}` is the fraction of losses occurring as gaseous emissions
-          (``frc_nLSgas``)
-        - :math:`\\epsilon_{T(nLSgas)}` is the temperature effect on gaseous losses
-        - :math:`(1 - f_{gas})` represents the leaching fraction, which is assumed
-          temperature-insensitive
-
-        The total loss is partitioned between:
-
-        1. **Gaseous losses** (:math:`f_{gas}` fraction): Temperature-sensitive
-           losses through denitrification (conversion to N₂, N₂O, NO) and ammonia
-           volatilization. These processes are enhanced by warming.
-
-        2. **Leaching losses** (:math:`1 - f_{gas}` fraction): Temperature-insensitive
-           losses through nitrate leaching and dissolved organic nitrogen export.
-           These are primarily controlled by hydrology rather than temperature.
-
-        This formulation uses first-order kinetics for baseline losses with differential
-        temperature sensitivity for the two loss pathways, reflecting their different
-        controlling mechanisms.
+            nLS = \\frac{N_M}{\\tau_{N_M}} f_{gas} \\epsilon_{T(nLSgas)}
+                + \\frac{N_M}{\\tau_{N_M}} (1 - f_{gas})
         """
         return {
             "NflxLS": (

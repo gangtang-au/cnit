@@ -520,7 +520,8 @@ class CarbonNitrogenCycleModelConfig:
        * - ``frc_nLSgas``
          - 1
          - dimensionless
-         - Fraction of mineral nitrogen loss occurring as gaseous loss; the remainder is leached.
+         - Fraction of mineral nitrogen loss that is sensitive to temperature
+           (e.g., gaseous emissions).
 
        * - ``frc_nLUgrs2P``
          - 0.6
@@ -1108,11 +1109,12 @@ class CarbonNitrogenCycleModelConfig:
     """
 
     frc_nLSgas: pint.Quantity = field(default=Q(1, "1"), validator=check_units("1"))
-    """Fraction of mineral nitrogen loss occurring as gaseous loss [dimensionless].
-    Partitions total mineral nitrogen loss between gaseous pathways (denitrification,
-    volatilization) and leaching. Values range from 0 (all leaching) to 1 (all
-    gaseous).
-    Only gaseous losses are temperature-sensitive in this formulation.
+    """Fraction of mineral nitrogen loss that is sensitive to temperature
+    (e.g., gaseous emissions) [dimensionless].
+
+    The remaining fraction represents leaching, which is assumed to be
+    temperature-insensitive. Values range from 0 (all leaching) to 1
+    (all gaseous emissions).
     """
 
     frc_nLUgrs2P: pint.Quantity = field(default=Q(0.6, "1"), validator=check_units("1"))
