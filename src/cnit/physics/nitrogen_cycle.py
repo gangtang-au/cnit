@@ -469,7 +469,7 @@ class NitrogenTurnoverCalculator:
     terrestrial nitrogen cycle based on pool sizes, turnover times, and
     environmental effects. The turnover processes include:
 
-    - Plant nitrogen turnover (nLP): Transfer from plant to litter pool
+    - Plant nitrogen turnover (nLP): Transfer from plants to litter and soil
     - Litter nitrogen decomposition (nLD): Transfer from litter to soil pool
     - Soil nitrogen turnover (nSR): Release from soil organic matter
     - Mineral nitrogen loss (nLS): Gaseous and leaching losses from mineral pool
@@ -1140,7 +1140,12 @@ class NitrogenCycleModelResult:
 
         Notes
         -----
-        The net terrestrial nitrogen flux is calculated using numerical differentiation:
+        Reported turnover uses the pool size and effective turnover time
+        at each timestamp. The :doc:`/api/physics/pool-solver` uses interval
+        means for transfers between pools.
+
+        CNit estimates the net terrestrial nitrogen flux by differentiating
+        the total pool size with ``numpy.gradient``.
 
         .. math::
 
@@ -1413,11 +1418,12 @@ class NitrogenCycleModel:
         where turnover fluxes (nLP, nLD, nSR, nLS) are calculated from pool sizes
         and environmental effects using first-order kinetics.
 
-        **Numerical methods:**
+        **Analytical solution**
 
-        Non-turnover inputs vary linearly within each interval. Each pool
-        uses the mean of its endpoint loss rates. Frozen pools retain their
-        initial size and skip integration.
+        The :doc:`/api/physics/pool-solver` interpolates influx excluding
+        turnover linearly and averages the endpoint loss coefficients.
+        Downstream pools receive interval-mean turnover. Frozen pools
+        retain their initial sizes.
         """
 
         t_eval = time_axis.m

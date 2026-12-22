@@ -57,7 +57,7 @@ The carbon cycle includes three terrestrial pools:
 Key processes:
 
 - **Carbon fixation**: Net primary production (NPP) converting atmospheric CO₂ to organic carbon
-- **Autotrophic respiration**: Litter production respiration (LPR) from fast turnover of plant tissues
+- **Litter production respiration (LPR)**: CO₂ release from fast turnover of plant tissues
 - **Organic matter turnover**: Litter production (cLP), litter decomposition (cLD),
   soil respiration (cSR)
 - **Heterotrophic respiration**: Total CO₂ release from decomposition (RH = LPR + cLD2A + cSR)
@@ -162,7 +162,7 @@ class CarbonTurnoverCalculator:
     terrestrial carbon cycle based on pool sizes, turnover times, and
     environmental effects. The turnover processes include:
 
-    - Litter production (cLP): Transfer from plant to litter pool
+    - Litter production (cLP): Transfer from plants to litter and soil
     - Litter decomposition (cLD): Transfer from litter to soil pool
     - Soil respiration (cSR): Release from soil organic matter to atmosphere
 
@@ -302,7 +302,7 @@ class CarbonCycleCalculator:
 
     - Carbon fixation: Net primary production (NPP) converting atmospheric CO₂
       to organic carbon
-    - Autotrophic respiration: Litter production respiration (LPR) releasing CO₂
+    - Litter production respiration (LPR): CO₂ release from fast turnover of plant tissues
       from plant metabolism
     - Organic matter turnover: Litter production (cLP), litter decomposition (cLD),
       and soil respiration (cSR)
@@ -436,7 +436,7 @@ class CarbonCycleCalculator:
 
         where:
 
-        - :math:`LPR` is litter production respiration (plant autotrophic respiration)
+        - :math:`LPR` is litter production respiration (included in RH)
         - :math:`cLD2A = cLD \\times (1 - f_{cLD2S})` is litter decomposition to atmosphere
         - :math:`cSR` is soil respiration (all assumed to be respired to atmosphere)
 
@@ -643,7 +643,12 @@ class CarbonCycleModelResult:
 
         Notes
         -----
-        The net terrestrial carbon flux is calculated using numerical differentiation:
+        Reported turnover uses the pool size and effective turnover time
+        at each timestamp. The :doc:`/api/physics/pool-solver` uses interval
+        means for transfers between pools.
+
+        CNit estimates the net terrestrial carbon flux by differentiating
+        the total pool size with ``numpy.gradient``.
 
         .. math::
 
@@ -862,11 +867,12 @@ class CarbonCycleModel:
         where turnover fluxes (cLP, cLD, cSR) are calculated from pool sizes and
         environmental effects using first-order kinetics.
 
-        **Numerical methods:**
+        **Analytical solution**
 
-        Non-turnover inputs vary linearly within each interval. The turnover
-        rate coefficient is the mean of the two endpoint coefficients.
-        Frozen pools retain their initial size and skip integration.
+        The :doc:`/api/physics/pool-solver` interpolates influx excluding
+        turnover linearly and averages the endpoint loss coefficients.
+        Downstream pools receive interval-mean turnover. Frozen pools
+        retain their initial sizes.
         """
 
         t_eval = time_axis.m
