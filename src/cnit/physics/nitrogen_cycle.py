@@ -327,7 +327,6 @@ class NitrogenPUBNFCalculator:
 
             - NflxPUreq: Required nitrogen for plant uptake [GtN/yr]
             - NflxPUavail: Total available nitrogen for plant uptake [GtN/yr]
-            - NflxPUavail_netMIN: Available nitrogen from net mineralization [GtN/yr]
             - NflxPUdef: Nitrogen deficit (positive means demand exceeds supply) [GtN/yr]
 
         Notes
@@ -438,19 +437,18 @@ class NitrogenPUBNFCalculator:
         NflxPUreq = CflxNPP * self.NCratio_PUreq
 
         # Calculate available nitrogen from net mineralization
-        NflxPUavail_netMIN = self.NetMIN0 * np.exp(
+        NflxPUavail_NetMIN = self.NetMIN0 * np.exp(
             dT * self.sns_NetMIN2dT
         ) + self.NetMINlt0 * np.exp(NflxAD * self.sns_NetMINlt2AD) * (
             CflxNPP / CflxNPP0
         )
 
         # Calculate total available nitrogen
-        NflxPUavail = NflxPUavail_netMIN + NflxAD
+        NflxPUavail = NflxPUavail_NetMIN + NflxAD
 
         return {
             "NflxPUreq": NflxPUreq,
             "NflxPUavail": NflxPUavail,
-            "NflxPUavail_netMIN": NflxPUavail_netMIN,
             "NflxPUdef": NflxPUreq - NflxPUavail,
         }
 
@@ -950,6 +948,15 @@ class NitrogenCycleModelResult:
     - 'NplsM': Mineral nitrogen pool
     """
 
+    n_turnover_interval_mean: Dict[str, pint.Quantity]
+    """Mean turnover rates for active pools [GtN/yr].
+
+    Keys are ``NflxLP``, ``NflxLD``, ``NflxSR``, ``NflxLS``. Frozen pools are omitted.
+    Each series has one value per interval. Entry ``i`` covers
+    ``time_axis[i]`` to ``time_axis[i + 1]``. The same flux names in
+    :meth:`add_non_state_variables` refer to instantaneous rates.
+    """
+
     calc_n_turnover: NitrogenTurnoverCalculator
     """Calculator for nitrogen turnover processes.
 
@@ -1124,7 +1131,7 @@ class NitrogenCycleModelResult:
         Notes
         -----
         Reported turnover uses the pool size and effective turnover time
-        at each timestamp. The :doc:`/api/physics/pool-solver` uses interval
+        at each timestamp. The :ref:`pool solver <numerical-solution>` uses interval
         means for transfers between pools.
 
         CNit estimates the net terrestrial nitrogen flux by differentiating
@@ -1403,7 +1410,7 @@ class NitrogenCycleModel:
 
         **Analytical solution**
 
-        The :doc:`/api/physics/pool-solver` interpolates influx excluding
+        The :ref:`pool solver <numerical-solution>` interpolates influx excluding
         turnover linearly and averages the endpoint loss coefficients.
         Downstream pools receive interval-mean turnover. Frozen pools
         retain their initial sizes.
@@ -1417,7 +1424,6 @@ class NitrogenCycleModel:
         time_step = t_eval[1] - t_eval[0]
         turnover = self.calc_n_turnover
         cycle = self.calc_n_cycle
-        plant_active, litter_active, soil_active, mineral_active = self.switch_Npls
         frc_nLP2L = cycle.frc_nLP2L.m
         frc_nLD2S = cycle.frc_nLD2S.m
 
@@ -1435,8 +1441,13 @@ class NitrogenCycleModel:
             NflxLUgrs, cycle.frc_nLUgrs2P.m, cycle.frc_nLUgrs2L.m
         )
 
+        plant_active, litter_active, soil_active, mineral_active = self.switch_Npls
         NplsP0 = self.NplsP0.m
-        # Turnover fluxes used for integration are interval averages.
+        NplsL0 = self.NplsL0.m
+        NplsS0 = self.NplsS0.m
+        NplsM0 = self.NplsM0.m
+
+        n_turnover_interval_mean = {}
         if plant_active:
             with np.errstate(divide="ignore"):
                 tau_NplsP_eff = turnover.tau_NplsP.m / (
@@ -1448,10 +1459,10 @@ class NitrogenCycleModel:
                 tau_NplsP_eff,
                 influx_nonturnover=NflxPU2P + NflxBNF2P - NflxLUgrs2P,
             )
+            n_turnover_interval_mean["NflxLP"] = Q(NflxLP, "GtN/yr")
         else:
             NplsP = np.full(t_eval.shape, NplsP0, dtype=float)
 
-        NplsL0 = self.NplsL0.m
         if litter_active:
             with np.errstate(divide="ignore"):
                 tau_NplsL_eff = turnover.tau_NplsL.m / (
@@ -1464,10 +1475,10 @@ class NitrogenCycleModel:
                 influx_nonturnover=NflxPU2L + NflxBNF2L - NflxLUgrs2L,
                 influx_turnover=NflxLP * frc_nLP2L,
             )
+            n_turnover_interval_mean["NflxLD"] = Q(NflxLD, "GtN/yr")
         else:
             NplsL = np.full(t_eval.shape, NplsL0, dtype=float)
 
-        NplsS0 = self.NplsS0.m
         if soil_active:
             with np.errstate(divide="ignore"):
                 tau_NplsS_eff = turnover.tau_NplsS.m / (
@@ -1480,23 +1491,24 @@ class NitrogenCycleModel:
                 influx_nonturnover=NflxPU2S + NflxBNF2S - NflxLUgrs2S,
                 influx_turnover=NflxLP * (1 - frc_nLP2L) + NflxLD * frc_nLD2S,
             )
+            n_turnover_interval_mean["NflxSR"] = Q(NflxSR, "GtN/yr")
         else:
             NplsS = np.full(t_eval.shape, NplsS0, dtype=float)
 
-        NplsM0 = self.NplsM0.m
         if mineral_active:
             frc_nLSgas = turnover.frc_nLSgas.m
             with np.errstate(divide="ignore"):
                 tau_NplsM_eff = turnover.tau_NplsM.m / (
                     frc_nLSgas * eff_dT_nLSgas_s.m + (1 - frc_nLSgas)
                 )
-            NplsM, _ = solve_linear_pool(
+            NplsM, NflxLS = solve_linear_pool(
                 time_step,
                 NplsM0,
                 tau_NplsM_eff,
                 influx_nonturnover=NflxAD_s.m + NflxFT_s.m - NflxPU - NflxLUmin_s.m,
                 influx_turnover=NflxLD * (1 - frc_nLD2S) + NflxSR,
             )
+            n_turnover_interval_mean["NflxLS"] = Q(NflxLS, "GtN/yr")
         else:
             NplsM = np.full(t_eval.shape, NplsM0, dtype=float)
 
@@ -1507,6 +1519,7 @@ class NitrogenCycleModel:
                 "NplsS": Q(NplsS, "GtN"),
                 "NplsM": Q(NplsM, "GtN"),
             },
+            n_turnover_interval_mean=n_turnover_interval_mean,
             calc_n_turnover=self.calc_n_turnover,
             calc_n_cycle=self.calc_n_cycle,
             time_axis=time_axis,

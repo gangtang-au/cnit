@@ -50,9 +50,13 @@ def test_only_active_carbon_pools_reach_solver(switches):
     with patch(
         "cnit.physics.carbon_cycle.solve_linear_pool", wraps=solve_linear_pool
     ) as solve:
-        state = model.run(
-            Q([1850, 1851, 1852], "yr"), zero, zero, zero, **effects
-        ).c_state
+        result = model.run(Q([1850, 1851, 1852], "yr"), zero, zero, zero, **effects)
+    state = result.c_state
+    means = result.c_turnover_interval_mean
+    assert list(means) == ["CflxLP", "CflxLD", "CflxSR"][: sum(switches)]
+    for rate in means.values():
+        assert rate.units == Q(1, "GtC/yr").units
+        assert rate.shape == (2,) and np.isfinite(rate.m).all()
     assert solve.call_count == sum(switches)
     for active, name in zip(switches, ("CplsP", "CplsL", "CplsS")):
         if not active:

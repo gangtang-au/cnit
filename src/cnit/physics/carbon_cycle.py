@@ -505,6 +505,15 @@ class CarbonCycleModelResult:
     - 'CplsS': Soil carbon pool
     """
 
+    c_turnover_interval_mean: Dict[str, pint.Quantity]
+    """Mean turnover rates for active pools [GtC/yr].
+
+    Keys are ``CflxLP``, ``CflxLD``, ``CflxSR``. Frozen pools are omitted.
+    Each series has one value per interval. Entry ``i`` covers
+    ``time_axis[i]`` to ``time_axis[i + 1]``. The same flux names in
+    :meth:`add_non_state_variables` refer to instantaneous rates.
+    """
+
     calc_c_turnover: CarbonTurnoverCalculator
     """Calculator for carbon turnover processes.
 
@@ -647,7 +656,7 @@ class CarbonCycleModelResult:
         Notes
         -----
         Reported turnover uses the pool size and effective turnover time
-        at each timestamp. The :doc:`/api/physics/pool-solver` uses interval
+        at each timestamp. The :ref:`pool solver <numerical-solution>` uses interval
         means for transfers between pools.
 
         CNit estimates the net terrestrial carbon flux by differentiating
@@ -872,7 +881,7 @@ class CarbonCycleModel:
 
         **Analytical solution**
 
-        The :doc:`/api/physics/pool-solver` interpolates influx excluding
+        The :ref:`pool solver <numerical-solution>` interpolates influx excluding
         turnover linearly and averages the endpoint loss coefficients.
         Downstream pools receive interval-mean turnover. Frozen pools
         retain their initial sizes.
@@ -905,7 +914,7 @@ class CarbonCycleModel:
         CplsL0 = self.CplsL0.m
         CplsS0 = self.CplsS0.m
 
-        # Turnover fluxes used for integration are interval averages.
+        c_turnover_interval_mean = {}
         if plant_active:
             with np.errstate(divide="ignore"):
                 tau_CplsP_eff = turnover.tau_CplsP.m / (
@@ -917,6 +926,7 @@ class CarbonCycleModel:
                 tau_CplsP_eff,
                 influx_nonturnover=CflxNPP2P - CflxLPR_s.m - CflxLUgrs2P,
             )
+            c_turnover_interval_mean["CflxLP"] = Q(CflxLP, "GtC/yr")
         else:
             CplsP = np.full(t_eval.shape, CplsP0, dtype=float)
 
@@ -932,6 +942,7 @@ class CarbonCycleModel:
                 influx_nonturnover=CflxNPP2L - CflxLUgrs2L,
                 influx_turnover=CflxLP * frc_cLP2L,
             )
+            c_turnover_interval_mean["CflxLD"] = Q(CflxLD, "GtC/yr")
         else:
             CplsL = np.full(t_eval.shape, CplsL0, dtype=float)
 
@@ -940,13 +951,14 @@ class CarbonCycleModel:
                 tau_CplsS_eff = turnover.tau_CplsS.m / (
                     eff_dT_cSR_s.m * eff_N_cSR_s.m * eff_LU_cSR_s.m
                 )
-            CplsS, _ = solve_linear_pool(
+            CplsS, CflxSR = solve_linear_pool(
                 time_step,
                 CplsS0,
                 tau_CplsS_eff,
                 influx_nonturnover=CflxNPP2S - CflxLUgrs2S,
                 influx_turnover=CflxLP * (1 - frc_cLP2L) + CflxLD * frc_cLD2S,
             )
+            c_turnover_interval_mean["CflxSR"] = Q(CflxSR, "GtC/yr")
         else:
             CplsS = np.full(t_eval.shape, CplsS0, dtype=float)
 
@@ -956,6 +968,7 @@ class CarbonCycleModel:
                 "CplsL": Q(CplsL, "GtC"),
                 "CplsS": Q(CplsS, "GtC"),
             },
+            c_turnover_interval_mean=c_turnover_interval_mean,
             calc_c_turnover=self.calc_c_turnover,
             calc_c_cycle=self.calc_c_cycle,
             time_axis=time_axis,

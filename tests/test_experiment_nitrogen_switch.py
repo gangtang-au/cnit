@@ -39,6 +39,7 @@ def test_carbon_only_outputs_and_mixed_experiments(model_switch, disabled_first)
     assert model.switch_N == Q(model_switch, "1")
     nitrogen = {name for name in enabled.data_vars if name.startswith(("Npls", "Nflx"))}
     assert {"NplsM", "NflxPU", "NflxBNF", "NflxPUdef"} <= nitrogen
+    assert "NflxPUavail_netMIN" not in nitrogen
     assert set(disabled.data_vars) == set(enabled.data_vars) - nitrogen
     assert np.isfinite(disabled.CflxNPP).all()
     xr.testing.assert_allclose(disabled.CflxNPP, disabled.CflxNPPpot)

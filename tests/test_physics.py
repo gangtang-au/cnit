@@ -105,7 +105,13 @@ def test_only_active_nitrogen_pools_reach_solver(count):
     with patch(
         "cnit.physics.nitrogen_cycle.solve_linear_pool", wraps=solve_linear_pool
     ) as solve:
-        state = nitrogen_run(model).n_state
+        result = nitrogen_run(model)
+    state = result.n_state
+    means = result.n_turnover_interval_mean
+    assert list(means) == ["NflxLP", "NflxLD", "NflxSR", "NflxLS"][:count]
+    for rate in means.values():
+        assert rate.units == Q(1, "GtN/yr").units
+        assert rate.shape == (2,) and np.isfinite(rate.m).all()
     assert solve.call_count == count
     for key in ("NplsP", "NplsL", "NplsS", "NplsM")[count:]:
         np.testing.assert_array_equal(state[key].m, getattr(model, key + "0").m)
