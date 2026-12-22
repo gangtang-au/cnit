@@ -692,8 +692,7 @@ class CarbonNitrogenCycleModelConfig:
     """
 
     sns_LPR2dT: pint.Quantity = field(default=Q(0, "1/K"), validator=check_units("1/K"))
-    """Sensitivity of litter production respiration to temperature changes
-    [K⁻¹]
+    """Sensitivity of litter production respiration to temperature changes [K⁻¹]
     """
 
     sns_cLP2dT: pint.Quantity = field(default=Q(0, "1/K"), validator=check_units("1/K"))
@@ -1172,7 +1171,9 @@ class CarbonNitrogenCycleModelConfig:
     - 1: Full carbon-nitrogen coupling (default)
     - 0: Carbon cycle only (no nitrogen limitation)
 
-    When set to 0, the model runs as a carbon-only model with no nitrogen feedbacks.
+    This setting applies to ``model.run()``. In ``model.run_experiments()``,
+    each experiment's ``switch_N`` overrides the model setting for that run
+    without changing the model.
     """
 
     switch_Cpls: tuple[int, ...] = field(

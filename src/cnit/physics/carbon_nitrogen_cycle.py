@@ -478,7 +478,8 @@ class CarbonNitrogenCycleModel:
             match the initial time of each active solver. The spacing sets
             the duration of every land-use interval.
         dT_s
-            Time series of temperature anomaly relative to preindustrial [K].
+            Time series of temperature anomalies relative to the model reference
+            temperature [K].
         CO2_s
             Time series of atmospheric CO₂ concentration [ppm].
         CemsLUnet_s
@@ -494,8 +495,8 @@ class CarbonNitrogenCycleModel:
             Time series of nitrogen fertilizer application flux [GtN/yr].
             Anthropogenic nitrogen input from agriculture.
         NemsLUnet_s
-            Time series of net land use nitrogen emissions [GtN/yr]. Includes both
-            gross emissions and regrowth.
+            Time series of net land use nitrogen emissions from organic pools [GtN/yr].
+            Direct mineral nitrogen losses are supplied separately in ``NemsLUmin_s``.
         NemsLUgrs_s
             Time series of gross land use nitrogen emissions from organic pools [GtN/yr].
             From deforestation and land conversion.
@@ -728,7 +729,7 @@ class CarbonNitrogenCycleModel:
 
            - Potential NPP and LPR assuming no nitrogen constraint
            - Nitrogen requirement based on potential NPP and stoichiometry
-           - Nitrogen availability from mineralization and external inputs
+           - Nitrogen availability from estimated net mineralization and atmospheric deposition
            - Nitrogen deficit (required - available)
 
         2. **Calculate actual fluxes** (with nitrogen limitation):

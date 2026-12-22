@@ -55,10 +55,11 @@ class CarbonNitrogenCycleExperimentConfig:
          - Scenario label stored in the experiment results.
        * - ``switch_N``
          - dimensionless
-         - Enables nitrogen-cycle coupling for this experiment when 1; disables it when 0.
+         - Overrides the model switch for this experiment. Use 1 to enable nitrogen
+           coupling or 0 to disable it.
        * - ``time_axis``
          - yr
-         - Evenly spaced time coordinates.
+         - Evenly spaced time coordinates starting at the initial time of each active solver.
        * - ``dT_s``
          - K
          - Temperature anomaly relative to the model reference temperature.
@@ -102,7 +103,8 @@ class CarbonNitrogenCycleExperimentConfig:
 
     time_axis: pint.Quantity = field(validator=check_units("yr"))
     """Evenly spaced time coordinates in years. The supplied calibrations use annual
-    spacing, and evenly spaced subannual axes are also accepted [yr]."""
+    spacing, and evenly spaced subannual axes are also accepted [yr].
+    At runtime, the first coordinate must match ``time0`` for each active solver."""
 
     dT_s: pint.Quantity = field(validator=check_units("K"))
     """Temperature anomaly relative to the model reference temperature [K]."""

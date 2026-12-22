@@ -984,7 +984,7 @@ class EffectTemperatureCalculator:
         Parameters
         ----------
         dT
-            Change in temperature from pre-industrial [K]
+            Temperature anomaly relative to the model reference temperature [K]
 
         Returns
         -------

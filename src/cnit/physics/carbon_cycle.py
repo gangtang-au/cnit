@@ -142,7 +142,10 @@ class CarbonNPPLPRCalculator:
             \\times \\epsilon_{N(NPP)} \\times \\epsilon_{LU(NPP)}
 
             LPR = LPR0 \\times \\epsilon_{T(LPR)} \\times \\epsilon_{CO_2} \\times
-            \\epsilon_{N(LPR)} \\times \\epsilon_{LU(NPP)}
+            \\epsilon_{N(NPP)} \\times \\epsilon_{LU(NPP)}
+
+        LPR is assumed to share the same CO₂, nitrogen and land-use effects
+        as NPP but has its own temperature sensitivity.
         """
         return {
             "CflxNPP": (self.NPP0 + CflxLUrgr)
@@ -244,9 +247,9 @@ class CarbonTurnoverCalculator:
         -------
             Dictionary with keys:
 
-            - CflxLP: Carbon flux from litter production [GtC/yr]
-            - CflxLD: Carbon flux from litter decomposition [GtC/yr]
-            - CflxSR: Carbon flux from soil respiration [GtC/yr]
+            - CflxLP: Litter production [GtC/yr]
+            - CflxLD: Litter decomposition [GtC/yr]
+            - CflxSR: Soil respiration [GtC/yr]
 
         Notes
         -----
@@ -411,7 +414,7 @@ class CarbonCycleCalculator:
         CflxLD
             Litter decomposition flux [GtC/yr].
         CflxSR
-            Soil respiration flux [GtC/yr] (also called soil turnover).
+            Soil respiration flux [GtC/yr].
         CflxLUgrs
             Gross deforestation carbon flux [GtC/yr].
 
