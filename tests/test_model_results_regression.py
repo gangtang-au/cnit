@@ -93,7 +93,10 @@ def _report_differences(current, baseline):
     max_abs = {}
     max_rel = {}
     errors = {}
-    for key in sorted(set(current.files) & set(baseline.files)):
+    baseline_keys = set(baseline.files)
+    for key in current.files:
+        if key not in baseline_keys:
+            continue
         case, name = key.rsplit("::", 1)
         if name == "__time":
             np.testing.assert_array_equal(current[key], baseline[key], err_msg=case)
@@ -112,9 +115,9 @@ def _report_differences(current, baseline):
         else:
             errors[key] = np.inf if rmse > 1e-12 else 0.0
 
-        # Omit cumulative outputs and fluxes split by destination from the table.
-        if not name.startswith(("Cpls", "Npls", "Cflx", "Nflx")) or name.endswith(
-            ("2P", "2L", "2S", "2A", "2M")
+        # Show individual pools and process fluxes in model output order.
+        if not name.startswith(("Cflx", "Cpls", "Nflx", "Npls")) or name.endswith(
+            ("2P", "2L", "2S", "2A", "2M", "PLS", "PLSM")
         ):
             continue
 
@@ -133,7 +136,7 @@ def _report_differences(current, baseline):
         "Maximum differences across cases (relative differences exclude zero baseline values)"
     )
     print(f"{'Output':<24} {'Max absolute':>14} {'Case':<32} {'Max relative':>14} Case")
-    for name in sorted(max_abs):
+    for name in max_abs:
         absolute, abs_case = max_abs[name]
         relative, rel_case = max_rel.get(name, (None, ""))
         rel_text = "N/A" if relative is None else f"{relative:.6e}"

@@ -69,9 +69,9 @@ be saved in the notebook files.
 
 The regression test runs the current code and the local ``main`` branch with
 the same forcing and model configurations. The table shows maximum absolute
-and relative differences for pools and fluxes, excluding fluxes split by
-destination. The test checks all shared outputs, including those omitted
-from the table. It fails if the root mean square difference for any series
+and relative differences for individual pools and process fluxes. It omits
+combined pools, their net changes, cumulative outputs and fluxes split by
+destination. The test checks all shared outputs. It fails if the root mean square difference for any series
 exceeds 10% of the largest absolute baseline value over time. For an entirely
 zero baseline, the absolute limit is ``1e-12`` in the output units.
 
