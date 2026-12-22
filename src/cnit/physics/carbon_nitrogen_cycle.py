@@ -625,7 +625,7 @@ class CarbonNitrogenCycleModel:
         }
         res_extra = make_dataset_from_var_dict(res_dict_extra, time_axis)
 
-        if sum(self.mdl_c_cycle.switch_Cpls) != 0:
+        if any(self.mdl_c_cycle.switch_Cpls):
             eff_dT_cLP, eff_dT_cLD, eff_dT_cSR = (
                 self.calc_eff_dT.calculate_eff_dT_cLPLDSR(dT=dT_s)
             )
@@ -664,7 +664,7 @@ class CarbonNitrogenCycleModel:
         if not nitrogen_enabled:
             return xr.merge([res_extra, res_c])
 
-        if sum(self.mdl_n_cycle.switch_Npls) != 0:
+        if any(self.mdl_n_cycle.switch_Npls):
             NflxLU_s = self.calc_lu.calculate_NflxLU_series(
                 NemsLUnet_s=NemsLUnet_s,
                 NemsLUgrs_s=NemsLUgrs_s,
