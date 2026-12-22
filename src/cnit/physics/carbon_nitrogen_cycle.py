@@ -183,9 +183,7 @@ class CarbonNitrogenCycleModel:
     """
 
     # Model switches
-    switch_N: pint.Quantity = field(
-        default=Q(1, "1"),
-    )
+    switch_N: pint.Quantity = field(default=Q(1, "1"))
     """Switch indicating whether this model includes the nitrogen cycle [dimensionless].
 
     For :meth:`run_experiments`, each experiment's switch is applied to a shallow
