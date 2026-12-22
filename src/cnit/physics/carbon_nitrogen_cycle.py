@@ -507,7 +507,8 @@ class CarbonNitrogenCycleModel:
         Returns
         -------
         xr.Dataset
-            Complete simulation results containing:
+            Simulation results containing pool sizes, fluxes and diagnostics
+            for the enabled cycles, aligned with ``time_axis``.
 
             **Carbon cycle variables:**
 
@@ -576,6 +577,12 @@ class CarbonNitrogenCycleModel:
 
         With ``switch_N = 1``, nitrogen limitation still applies even when
         ``switch_Npls = [0, 0, 0, 0]``.
+
+        **Reported turnover fluxes**
+
+        The dataset reports instantaneous turnover rates at each timestamp.
+        The individual cycle results also provide interval means in
+        ``c_turnover_interval_mean`` and ``n_turnover_interval_mean``.
 
         See Also
         --------
