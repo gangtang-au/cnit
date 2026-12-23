@@ -17,7 +17,7 @@ is in the project-level ``notebooks/`` directory. It is available in a source
 checkout, including when CNit is installed in editable mode.
 
 To run the notebook locally, download ``OCN_best_fitting_parameters.csv``,
-``OCN_cali_forcing.nc``, and ``OCN_cali_target.nc`` from the `CNit Model
+``OCN_forcing.nc``, and ``OCN_targets.nc`` from the `CNit Model
 Calibration and Results <https://doi.org/10.5281/zenodo.18116573>`_ and put them
 in the project-level ``data/`` directory.
 

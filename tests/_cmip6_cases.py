@@ -7,7 +7,7 @@ from cnit.utils.units import Q
 
 DATA = Path(__file__).resolve().parents[1] / "data"
 PARAMETER_FILE = DATA / "CMIP6_best_fitting_parameters.csv"
-FORCING_FILE = DATA / "CMIP6_cali_forcing.nc"
+FORCING_FILE = DATA / "CMIP6_forcing.nc"
 
 FORCING_UNITS = {
     "dT": "K",

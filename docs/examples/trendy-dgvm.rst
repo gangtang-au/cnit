@@ -13,7 +13,7 @@ is in the project-level ``notebooks/`` directory. It is available in a source
 checkout, including when CNit is installed in editable mode.
 
 To run the notebook locally, download ``TRENDY_best_fitting_parameters.csv``,
-``TRENDY_cali_forcing.nc``, and ``TRENDY_cali_target.nc`` from the `CNit Model
+``TRENDY_forcing.nc``, and ``TRENDY_targets.nc`` from the `CNit Model
 Calibration and Results <https://doi.org/10.5281/zenodo.18116573>`_ and put them
 in the project-level ``data/`` directory.
 
